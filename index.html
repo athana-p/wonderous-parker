@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#a6d878">
+<title>帕克的旅行 · 立体版</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="帕克 3D">
+</head>
+<body>
+<div id="game">
+  <canvas id="scene" data-i18n-aria="aria.scene"></canvas>
+  <div id="hud">
+    <div id="coins" class="pill" data-i18n-aria="aria.coins" role="status"><canvas id="coinIcon"></canvas><span id="coinCount">0</span></div>
+    <div class="hud-right"><button id="muteBtn" class="pill btn icon"></button><button id="langBtn" class="pill btn" data-i18n="lang.switch">EN</button><button id="setBtn" class="pill btn icon" data-i18n-aria="ui.settings"></button></div>
+  </div>
+  <div id="toast" class="pill toast hidden"></div>
+  <nav id="bar">
+    <button id="btnShop" class="pill btn barbtn"><span data-i18n="ui.shop">商店</span></button>
+    <button id="btnPack" class="pill btn barbtn"><span data-i18n="ui.pack">背包</span></button>
+    <button id="btnAlbum" class="pill btn barbtn"><span data-i18n="ui.album">相册</span></button>
+  </nav>
+  <nav id="roomBar" class="hidden">
+    <button id="btnYard" class="pill btn barbtn"><span data-i18n="ui.room.back">回到院子</span></button>
+    <button id="btnHouse" class="pill btn barbtn"><span data-i18n="ui.room.house">小屋</span></button>
+    <button id="btnDecor" class="pill btn barbtn"><span data-i18n="ui.room.decor">装修</span></button>
+  </nav>
+  <section id="decor" class="hidden">
+    <div class="decor-head"><b data-i18n="ui.room.decor">装修</b><span class="decor-hint" data-i18n="decor.hint"></span><button id="decorDone" class="pill btn" data-i18n="decor.done">完成</button></div>
+    <div id="decorTabs" class="tabs decor-tabs"></div>
+    <div id="decorTray" class="decor-tray"></div>
+  </section>
+  <div id="decorTools" class="hidden"><button id="toolCard" class="pill btn" data-i18n="decor.card">明信片</button><button id="toolFlip" class="pill btn" data-i18n="decor.flip">翻转</button><button id="toolStore" class="pill btn" data-i18n="decor.store">收起</button></div>
+  <section id="panel" class="sheet hidden" role="dialog" aria-labelledby="panelTitle">
+    <div class="sheet-head"><h2 id="panelTitle"></h2><button id="panelClose" class="pill btn" data-i18n="ui.close">关上</button></div>
+    <div id="panelBody"></div>
+  </section>
+  <div id="paperView" class="hidden" role="dialog"><canvas></canvas><div class="pv-row"><button class="pill btn pv-prev" aria-label="‹">‹</button><span class="pv-hint"></span><button class="pill btn pv-next" aria-label="›">›</button></div><button class="pill btn pv-close" data-i18n="ui.close">关上</button></div>
+  <div id="dbg" hidden></div>
+</div>
+<script>
+// if anything fails while loading, say so on screen instead of leaving a blank yard
+window.addEventListener('error', e => {
+  let b = document.getElementById('bootError');
+  if (!b) { b = document.createElement('div'); b.id = 'bootError'; b.style.cssText = 'position:fixed;left:12px;right:12px;top:40%;z-index:99;background:#fffaf0;color:#5b3f37;border:3px solid #fff;border-radius:16px;padding:12px 14px;font:14px/1.5 system-ui,sans-serif;box-shadow:0 8px 24px rgba(60,30,40,.3)'; document.body.appendChild(b); }
+  b.textContent = '加载出了点问题，请刷新一下页面。Something went wrong while loading — please reload. (' + (e.message || e) + ' @ ' + String(e.filename || '').split('/').slice(-1)[0] + ':' + (e.lineno || '') + ')';
+});
+</script>
+<script src="js/paper.js"></script>
+<script src="js/art.js"></script>
+<script src="js/bg.js"></script>
+<script src="js/parker.js"></script>
+<script src="js/strings.js"></script>
+<script src="js/postcards.js"></script>
+<script src="js/items.js"></script>
+<script src="js/festivals.js"></script>
+<script src="js/props.js"></script>
+<script src="js/outfits.js"></script>
+<script src="js/friends.js"></script>
+<script src="js/visitors.js"></script>
+<script src="js/yard.js"></script>
+<script src="js/house.js"></script>
+<script src="js/weather.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/uiart.js"></script>
+<script src="js/habits.js"></script>
+<script src="js/music.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/save.js"></script>
+<script src="js/world.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/upgrade.js"></script>
+<script src="js/room.js"></script>
+<script src="js/decor.js"></script>
+<script src="js/furn.js"></script>
+<script src="js/notes.js"></script>
+<script src="js/book.js"></script>
+<script src="js/homes.js"></script>
+<script src="js/stage3d.js"></script>
+<script src="js/welcome.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>

@@ -1,0 +1,60 @@
+<title>帕克的旅行</title>
+<meta name="theme-color" content="#a6d878">
+<link rel="stylesheet" href="r12/css/style.css">
+<style>
+  /* artifact preview: the page lives inside the viewer's safe-area padding, so size by 100% instead of the viewport */
+  html, body { height: 100%; background: #e8dcc8; color: #5b3f37; }
+  #game { height: 100%; width: min(100%, 480px, calc(100dvh * 0.62)); }
+</style>
+<div id="game">
+  <canvas id="scene" data-i18n-aria="aria.scene"></canvas>
+  <div id="hud">
+    <div id="coins" class="pill" data-i18n-aria="aria.coins" role="status"><canvas id="coinIcon"></canvas><span id="coinCount">0</span></div>
+    <div class="hud-right"><button id="muteBtn" class="pill btn icon"></button><button id="langBtn" class="pill btn" data-i18n="lang.switch">EN</button><button id="setBtn" class="pill btn icon" data-i18n-aria="ui.settings"></button></div>
+  </div>
+  <div id="toast" class="pill toast hidden"></div>
+  <nav id="bar">
+    <button id="btnShop" class="pill btn barbtn"><span data-i18n="ui.shop">商店</span></button>
+    <button id="btnPack" class="pill btn barbtn"><span data-i18n="ui.pack">背包</span></button>
+    <button id="btnAlbum" class="pill btn barbtn"><span data-i18n="ui.album">相册</span></button>
+  </nav>
+  <section id="panel" class="sheet hidden" role="dialog" aria-labelledby="panelTitle">
+    <div class="sheet-head"><h2 id="panelTitle"></h2><button id="panelClose" class="pill btn" data-i18n="ui.close">关上</button></div>
+    <div id="panelBody"></div>
+  </section>
+  <div id="dbg" hidden></div>
+</div>
+<script>
+// if anything fails while loading, say so on screen instead of leaving a blank yard
+window.addEventListener('error', e => {
+  let b = document.getElementById('bootError');
+  if (!b) { b = document.createElement('div'); b.id = 'bootError'; b.style.cssText = 'position:fixed;left:12px;right:12px;top:40%;z-index:99;background:#fffaf0;color:#5b3f37;border:3px solid #fff;border-radius:16px;padding:12px 14px;font:14px/1.5 system-ui,sans-serif;box-shadow:0 8px 24px rgba(60,30,40,.3)'; document.body.appendChild(b); }
+  b.textContent = '加载出了点问题，请刷新一下页面。Something went wrong while loading — please reload. (' + (e.message || e) + ' @ ' + String(e.filename || '').split('/').slice(-1)[0] + ':' + (e.lineno || '') + ')';
+});
+</script>
+<script src="r12/js/paper.js"></script><script src="r12/js/art.js"></script>
+<script src="r12/js/bg.js"></script>
+<script src="r12/js/parker.js"></script>
+<script src="r12/js/strings.js"></script>
+<script src="r12/js/postcards.js"></script>
+<script src="r12/js/items.js"></script>
+<script src="r12/js/festivals.js"></script>
+<script src="r12/js/props.js"></script>
+<script src="r12/js/friends.js"></script>
+<script src="r12/js/visitors.js"></script>
+<script src="r12/js/yard.js"></script>
+<script src="r12/js/house.js"></script>
+<script src="r12/js/weather.js"></script>
+<script src="r12/js/fx.js"></script>
+<script src="r12/js/uiart.js"></script>
+<script src="r12/js/habits.js"></script>
+<script src="r12/js/audio.js"></script>
+<script src="r12/js/save.js"></script>
+<script src="r12/js/world.js"></script>
+<script src="r12/js/ui.js"></script>
+<script src="r12/js/upgrade.js"></script>
+<script src="r12/js/room.js"></script>
+<script src="r12/js/decor.js"></script>
+<script src="r12/js/notes.js"></script>
+<script src="r12/js/book.js"></script>
+<script src="r12/js/game.js"></script>

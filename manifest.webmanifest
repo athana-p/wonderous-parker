@@ -1,0 +1,17 @@
+{
+  "name": "帕克的旅行 · 立体版 Wonderous Parker",
+  "short_name": "帕克 3D",
+  "description": "一只白色柴犬的放置小游戏，立体画风版。A cozy idle game about a white Shiba who travels, in 3D.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#e8dcc8",
+  "theme_color": "#a6d878",
+  "lang": "zh-CN",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

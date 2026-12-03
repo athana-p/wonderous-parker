@@ -1,0 +1,18 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0"><canvas id="c"></canvas>
+<script src="../js/paper.js"></script><script src="../js/art.js"></script><script src="../js/bg.js"></script><script src="../js/parker.js"></script>
+<script>
+// App icon, drawn in code: Parker's happy face on warm paper with a green torn-paper hill
+buildTextures(512);
+window.draw = (size, maskable) => {
+  const cv = document.getElementById('c'); cv.width = cv.height = size; const c = cv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.scale(size / 512, size / 512);
+  piece(c, rectP(0, 0, 512, 512), '#f7e3c4', { scr: 0.3 });
+  glow(c, 256, 200, 300, '255,240,210', 0.5);
+  strip(c, -20, 532, x => 380 + 14 * Math.sin(x / 70), 512, '#a6d878', { seed: 3, rimCol: '#e1f3c8', shadow: 0.18 });
+  const k = maskable ? 2.3 : 2.75;
+  c.save(); c.translate(256, 268); c.scale(k, k);
+  castShadow(c, x => { head3q(x, DESIGNS.B.q.G, 'happy'); }, 4, 1.5, 3, 0.25);
+  head3q(c, DESIGNS.B.q.G, 'happy'); c.restore();
+  return cv.toDataURL('image/png');
+};
+window.READY = true;
+</script>

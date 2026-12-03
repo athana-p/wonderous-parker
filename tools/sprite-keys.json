@@ -1,0 +1,211 @@
+{
+ "giftbox": [
+  "giftbox"
+ ],
+ "item": [
+  "item|bone|0.55",
+  "item|bubbles|0.95",
+  "item|rope|0.8",
+  "item|sprinkler|0.85",
+  "item|card|0.5",
+  "item|kite|0.75",
+  "item|temari|0.66",
+  "item|yarn|0.64",
+  "item|ball|0.6",
+  "item|duck|0.55",
+  "item|ball|0.42",
+  "item|twig|0.55"
+ ],
+ "dand": [
+  "dand|yellow",
+  "dand|puff"
+ ],
+ "trot": [
+  "trot|3",
+  "trot|1",
+  "trot|4",
+  "trot|2",
+  "trot|5",
+  "trot|0",
+  "trot|0|pack",
+  "trot|3|pack",
+  "trot|4|pack",
+  "trot|1|pack",
+  "trot|2|pack",
+  "trot|5|pack",
+  "trot|2|sn",
+  "trot|5|sn",
+  "trot|0|sn",
+  "trot|3|sn"
+ ],
+ "gift": [
+  "gift|feather",
+  "gift|pinecone",
+  "gift|pebble",
+  "gift|flower",
+  "gift|clover"
+ ],
+ "sit": [
+  "sit|happy|0.2|0|0|card",
+  "sit|happy|-0.12|0|0|card",
+  "sit|content|0|-0.05|-2.5",
+  "sit|content|0|0.07|2",
+  "sit|calm|0|0",
+  "sit|happy|0|0.1|0|ball",
+  "sit|happy|0|0.05",
+  "sit|happy|0.26|-0.08",
+  "sit|happy|-0.2|-0.08",
+  "sit|calm|-0.2|-0.08",
+  "sit|calm|0.26|-0.08",
+  "sit|blink|0.26|-0.08",
+  "sit|blink|0|0",
+  "sit|happy|0|-0.3",
+  "sit|blink|-0.2|-0.08",
+  "sit|sleepy|0|0.08",
+  "sit|blink|0|-0.05",
+  "sit|happy|0.2|-0.32",
+  "sit|happy|-0.15|-0.32",
+  "sit|calm|0|-0.24",
+  "sit|happy|0|-0.36",
+  "sit|happy|-0.25|0",
+  "sit|happy|0.3|0",
+  "sit|calm|0|0|0|pack",
+  "sit|happy|-0.25|0|0|pack",
+  "sit|happy|0.3|0|0|pack",
+  "sit|content|0|0.07",
+  "sit|happy|0|0.24|0|duck",
+  "sit|happy|0.1|0",
+  "sit|happy|0.22|-0.3",
+  "sit|happy|-0.16|-0.3",
+  "sit|happy|0|-0.24|0|duck",
+  "sit|happy|0|-0.24|0|rope",
+  "sit|happy|0|0.24|0|rope",
+  "sit|happy|0|-0.34",
+  "sit|calm|0|0|sn",
+  "sit|calm|0|-0.3|sn",
+  "sit|content|0|-0.05|-2.5|sn",
+  "sit|content|0|0.07|2|sn",
+  "sit|blink|0|0|sn",
+  "sit|happy|0|0.1|0|twig",
+  "sit|happy|0.2|0.05"
+ ],
+ "dust": [
+  "dust|#d8c9a4|0",
+  "dust|#d8c9a4|1",
+  "dust|#f4f7fb|0",
+  "dust|#f4f7fb|1",
+  "dust|#d9c08a|0",
+  "dust|#d9c08a|1"
+ ],
+ "bird": [
+  "bird|2",
+  "bird|3",
+  "bird|0",
+  "bird|1"
+ ],
+ "ncat": [
+  "ncat|walk1",
+  "ncat|walk0",
+  "ncat|sit",
+  "ncat|blink"
+ ],
+ "heart": [
+  "heart"
+ ],
+ "puff": [
+  "puff"
+ ],
+ "lie": [
+  "lie|calm|0",
+  "lie|blink|0",
+  "lie|content|2.4",
+  "lie|content|0",
+  "lie|pant|1.6",
+  "lie|pant|0",
+  "lie|calm|0|bone|0.02",
+  "lie|calm|0|bone|0.12",
+  "lie|sleepy|0",
+  "lie|sleepy|1.2",
+  "lie|sleepy|2.4"
+ ],
+ "look": [
+  "look|0",
+  "look|1",
+  "look|0|pack",
+  "look|1|pack",
+  "look|0|sn",
+  "look|1|sn"
+ ],
+ "sq": [
+  "sq|hop1",
+  "sq|hop0",
+  "sq|sit",
+  "sq|nibble"
+ ],
+ "flat": [
+  "flat|1",
+  "flat|0"
+ ],
+ "sniff": [
+  "sniff|1",
+  "sniff|0"
+ ],
+ "stand": [
+  "stand|calm",
+  "stand|calm|pack"
+ ],
+ "belly": [
+  "belly|1",
+  "belly|0"
+ ],
+ "drop": [
+  "drop"
+ ],
+ "confetti": [
+  "confetti|#bfe3f7",
+  "confetti|#f7cfe0",
+  "confetti|#fff1b8",
+  "confetti|#cdeccd"
+ ],
+ "door": [
+  "door|sleepy|0",
+  "door|sleepy|0.8",
+  "door|sleepy|1.6"
+ ],
+ "shake": [
+  "shake|0",
+  "shake|1"
+ ],
+ "nosepush": [
+  "nosepush|1",
+  "nosepush|3",
+  "nosepush|4",
+  "nosepush|0",
+  "nosepush|5",
+  "nosepush|2"
+ ],
+ "bat": [
+  "bat|0",
+  "bat|1"
+ ],
+ "kitebow": [
+  "kitebow|#f5c04a",
+  "kitebow|#5b8ed1",
+  "kitebow|#e2574a"
+ ],
+ "kite": [
+  "kite"
+ ],
+ "snowman": [
+  "snowman|0|0",
+  "snowman|1|0",
+  "snowman|2|0",
+  "snowman|3|0"
+ ],
+ "flake": [
+  "flake"
+ ],
+ "z": [
+  "z"
+ ]
+}

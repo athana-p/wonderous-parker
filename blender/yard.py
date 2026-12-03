@@ -1,0 +1,413 @@
+# Parker's yard on a snowy evening, as a felt-and-wood miniature: the cottage (board walls, clay shingles under thick
+# snow, glowing windows with flower boxes, an arched door under a little gable, lantern, porch), the wooden mailbox
+# with its gold paw, a picket fence, snowy trees with baubles behind, bushes, and a few things on the snow.
+# Parker walks on a flat strip of snow in front (y about -4); everything is laid out for the portrait camera in render_sample.py.
+import bpy, bmesh, math, random
+from mathutils import Vector
+from lib import *
+
+R = random.Random(7)
+
+
+def mats():
+    return dict(
+        snow=felt('snow', '#fdf9f5', '#f0ebea', sheen=0.7, sub=0.6, bump=0.3, scale=40, var_scale=0.8),
+        board=felt('board', '#eee8e1', '#e2dad1', sheen=0.4, sub=0.05, bump=0.2, scale=90),
+        trim=felt('trim', '#faf6f0', sheen=0.4, sub=0.05, bump=0.15, scale=90),
+        core=plain('core', '#d9d0c6', 0.9, 0.2),
+        shingle=felt('shingle', '#d8856d', '#c46f5c', sheen=0.5, sub=0.05, bump=0.25, scale=70, var_scale=3),
+        door=wood('door', '#c66d50', '#a9553d', scale=5, axis='X'),
+        deck=wood('deck', '#c99d74', '#a67a55', scale=7, axis='X'),
+        post=wood('post', '#a77650', '#80573a', scale=9, axis='Z'),
+        box=wood('mbox', '#9b6a48', '#7a5034', scale=6, axis='X'),
+        win=glow('win', '#ffbd6b', 11.0), winSoft=glow('winSoft', '#ffd9a0', 2.2),
+        gold=glossy('gold', '#d9a64e', rough=0.25, coat=0.3), black=plain('black', '#2f2b2a', 0.5, 0.2),
+        brick=felt('brick', '#a8705c', '#93604e', sheen=0.4, sub=0.05, bump=0.3, scale=60),
+        pine=felt('pine', '#4c8159', '#3d6d4c', sheen=0.6, sub=0.1, bump=0.4, scale=50),
+        bush=felt('bush', '#4b7a55', '#5c8d60', sheen=0.6, sub=0.1, bump=0.4, scale=50),
+        pink=felt('pinkf', '#e79aa6', '#d9808f', sheen=0.8, sub=0.2), rose=felt('rosef', '#c9566b', sheen=0.8, sub=0.2), leaf=felt('leaf', '#6f8f64', sheen=0.6),
+        clay=felt('clay', '#c98a62', '#b9774f', sheen=0.4, sub=0.05, bump=0.2, scale=60), stone=felt('stone', '#d8d2ca', '#cbc4bb', sheen=0.4, bump=0.3, scale=40),
+        bow=felt('bow', '#e7a1a8', sheen=0.9, sub=0.2), lightb=glow('fairy', '#ffd27a', 9.0), star=glow('star', '#ffe2a0', 7.0),
+        candyR=felt('candyR', '#d8665e', sheen=0.6), candyW=felt('candyW', '#fbf3ea', sheen=0.6),
+        coal=glossy('coal', '#2b2522', rough=0.35, coat=0.3), carrot=felt('carrot', '#ee8a3c', sheen=0.6), scarf=felt('scarf', '#d24f55', '#bf434b', sheen=0.8), lamp=felt('lampf', '#3f5650', sheen=0.4))
+
+
+def shape_prism(name, outline, depth, mat, parent=None, loc=(0, 0, 0), rot=(0, 0, 0), bevel=0.0, subd=0, holes=None):
+    """an outline in the XZ plane pushed back along +Y by depth (door arches, gable ends, stars)"""
+    me = bpy.data.meshes.new(name); bm = bmesh.new()
+    vs = [bm.verts.new((x, 0, z)) for x, z in outline]; f = bm.faces.new(vs)
+    r = bmesh.ops.extrude_face_region(bm, geom=[f]); nv = [g for g in r['geom'] if isinstance(g, bmesh.types.BMVert)]
+    bmesh.ops.translate(bm, verts=nv, vec=(0, depth, 0)); bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bm.to_mesh(me); bm.free()
+    ob = bpy.data.objects.new(name, me); link(ob); me.materials.append(mat)
+    if bevel:
+        b = ob.modifiers.new('bevel', 'BEVEL'); b.width = bevel; b.segments = 3; b.limit_method = 'ANGLE'
+    if subd:
+        s = ob.modifiers.new('subd', 'SUBSURF'); s.levels = s.render_levels = subd
+    for p in me.polygons: p.use_smooth = True
+    if parent: setp(ob, parent)
+    ob.location = loc; ob.rotation_euler = rot
+    return ob
+
+
+def arch(w, h, n=14):
+    """rectangle w wide, h tall to the spring of a round top"""
+    pts = [(-w / 2, 0), (w / 2, 0), (w / 2, h)]
+    for i in range(1, n):
+        a = math.pi * i / n; pts.append((w / 2 * math.cos(a), h + w / 2 * math.sin(a)))
+    pts.append((-w / 2, h)); return pts
+
+
+def _rbox(name, mat, loc, size, parent=None, rot=(0, 0, 0), bevel=0.04, subd=0):
+    bpy.ops.mesh.primitive_cube_add(size=1)
+    ob = bpy.context.object; ob.name = name
+    ob.data.transform(__import__('mathutils').Matrix.Diagonal((size[0], size[1], size[2], 1)))     # real size in the mesh, so bevels stay round
+    if bevel:
+        b = ob.modifiers.new('bevel', 'BEVEL'); b.width = bevel; b.segments = 4; b.limit_method = 'NONE'
+    if subd:
+        s = ob.modifiers.new('subd', 'SUBSURF'); s.levels = s.render_levels = subd
+    for p in ob.data.polygons: p.use_smooth = True
+    ob.data.materials.append(mat)
+    if parent: setp(ob, parent)
+    ob.location = loc; ob.rotation_euler = rot
+    return ob
+
+
+def snow_cap(name, mat, loc, size, parent=None, rot=(0, 0, 0)):
+    """a soft pillow of snow"""
+    return _rbox(name, mat, loc, size, parent, rot, min(size) * 0.45, 2)
+
+
+def ball(name, mat, loc, r, parent=None, scale=(1, 1, 1)):
+    ob = prim('sphere', name, mat, loc, (r * scale[0], r * scale[1], r * scale[2]), parent=parent, segments=24, ring_count=14)
+    return ob
+
+
+# ---------------- the cottage ----------------
+def cottage(M, at=(-0.85, 0, 0)):
+    H = empty('house', at)
+    W, D, WH, RZ = 4.2, 3.0, 2.25, 3.75            # width, depth, wall height, ridge height
+    _rbox('h_core', M['core'], (0, D / 2, WH / 2), (W - 0.06, D - 0.06, WH), H, bevel=0.02)
+    _rbox('h_base', M['stone'], (0, D / 2, 0.08), (W + 0.12, D + 0.12, 0.16), H, bevel=0.05)
+    # lapped boards on the front and the right side
+    nb = 12
+    for i in range(nb):
+        z = 0.2 + i * (WH - 0.25) / nb
+        _rbox('h_bf', M['board'], (0, -0.035, z + 0.09), (W, 0.05, 0.19), H, (-0.1, 0, 0), bevel=0.02)
+        _rbox('h_bs', M['board'], (W / 2 + 0.035, D / 2, z + 0.09), (0.05, D, 0.19), H, (0, 0.1, 0), bevel=0.02)
+    for x in (-W / 2, W / 2):
+        _rbox('h_corner', M['trim'], (x, -0.04, WH / 2 + 0.05), (0.16, 0.16, WH + 0.1), H, bevel=0.04)
+    _rbox('h_cornerb', M['trim'], (W / 2, D, WH / 2 + 0.05), (0.16, 0.16, WH + 0.1), H, bevel=0.04)
+    _rbox('h_eave', M['trim'], (0, -0.06, WH + 0.02), (W + 0.2, 0.18, 0.14), H, bevel=0.04)
+    # roof: front slope toward us, ridge along x; gable end on the right
+    run, rise = D / 2 + 0.5, RZ - WH; L = math.hypot(run, rise); sl = math.atan2(rise, run)
+    yc, zc = -0.5 + run / 2, WH + rise / 2
+    _rbox('h_roofF', M['shingle'], (0, yc, zc + 0.05), (W + 0.7, L, 0.12), H, (sl, 0, 0), bevel=0.04)
+    _rbox('h_roofB', M['shingle'], (0, D - yc, zc + 0.05), (W + 0.7, L, 0.12), H, (-sl, 0, 0), bevel=0.04)
+    shape_prism('h_gable', [(0, WH), (D, WH), (D / 2, RZ - 0.05)], 0.12, M['trim'], H, (W / 2 + 0.02, 0, 0), (0, 0, math.pi / 2), bevel=0.03)
+    # clay shingles peeping out below the snow: rows of round-bottomed tiles along the eave
+    tile = prim('cyl', 'tile_src', M['shingle'], (0, 0, -50), (0.15, 0.15, 0.025), vertices=24); tile.modifiers.new('bv', 'BEVEL').width = 0.01
+    sdir = Vector((0, math.cos(sl), math.sin(sl)))
+    for row in range(11):             # the whole slope (in winter the snow covers all but the bottom rows)
+        n = 17; off = 0.5 if row % 2 else 0.0
+        for i in range(n):
+            x = -W / 2 - 0.3 + (i + off) * (W + 0.6) / (n - 1)
+            if x > W / 2 + 0.35: continue
+            p = Vector((x, -0.5, WH + 0.1)) + sdir * (0.12 + row * 0.2) + Vector((0, 0, 0.08 + 0.004 * row))
+            t = bpy.data.objects.new('tile', tile.data); link(t); setp(t, H); t.location = p; t.rotation_euler = (sl + 0.1, 0, 0)
+            t.scale = (0.15 + R.uniform(-0.01, 0.01), 0.15, 0.022); t.modifiers.new('bv', 'BEVEL').width = 0.01
+    bpy.data.objects.remove(tile, do_unlink=True)
+    # thick snow on the roof with a rounded lip hanging over the tiles
+    snow_cap('h_snowF', M['snow'], (0, yc + 0.32, zc + 0.27), (W + 0.85, L * 0.72, 0.34), H, (sl, 0, 0))
+    lip = prim('cyl', 'h_lip', M['snow'], (0, yc + 0.32 - math.cos(sl) * L * 0.36, zc + 0.27 - math.sin(sl) * L * 0.36), (0.2, 0.2, (W + 0.85) / 2), (0, math.pi / 2, 0), H, subd=1, vertices=24)
+    snow_cap('h_snowRidge', M['snow'], (0, D / 2, RZ + 0.22), (W + 0.8, 0.9, 0.36), H)
+    _rbox('h_ridge', M['shingle'], (0, D / 2, RZ + 0.08), (W + 0.75, 0.3, 0.16), H, bevel=0.06)
+    # chimney
+    _rbox('h_chim', M['brick'], (-1.45, 1.6, RZ + 0.1), (0.42, 0.42, 1.0), H, bevel=0.03)
+    snow_cap('h_chimS', M['snow'], (-1.45, 1.6, RZ + 0.65), (0.56, 0.56, 0.2), H)
+    # the little front gable over the door, with the paw sign
+    gx, gw, gd = -0.35, 1.7, 1.15; ge, gr = 2.05, 2.75
+    for sgn in (-1, 1):
+        run2 = gw / 2 + 0.15; L2 = math.hypot(run2, gr - ge); a2 = math.atan2(gr - ge, run2)
+        _rbox('g_roof', M['shingle'], (gx + sgn * run2 / 2, -gd / 2 + 0.05, (ge + gr) / 2 + 0.07), (L2, gd + 0.25, 0.1), H, (0, sgn * a2, 0), bevel=0.03)
+        snow_cap('g_snow', M['snow'], (gx + sgn * run2 / 2 * 0.92, -gd / 2 + 0.03, (ge + gr) / 2 + 0.24), (L2 * 0.95, gd + 0.38, 0.26), H, (0, sgn * a2, 0))
+    shape_prism('g_face', [(-gw / 2, ge), (gw / 2, ge), (0, gr)], 0.1, M['trim'], H, (gx, -gd - 0.05, 0), bevel=0.02)
+    _rbox('g_sign', M['deck'], (gx, -gd - 0.08, ge + 0.3), (0.42, 0.06, 0.3), H, bevel=0.03)
+    paw(M['gold'], H, (gx, -gd - 0.12, ge + 0.3), 0.075)
+    for sx in (-1, 1):
+        _rbox('g_post', M['trim'], (gx + sx * (gw / 2 - 0.08), -gd + 0.05, ge / 2 + 0.1), (0.12, 0.12, ge - 0.1), H, bevel=0.03)
+    # porch: deck + steps
+    _rbox('p_deck', M['deck'], (gx, -gd / 2 - 0.05, 0.12), (gw + 0.3, gd + 0.25, 0.14), H, bevel=0.03)
+    _rbox('p_step1', M['deck'], (gx, -gd - 0.32, 0.07), (gw - 0.3, 0.36, 0.12), H, bevel=0.03)
+    # door: arched, terracotta, round glowing window, gold knob
+    dw, dh = 0.86, 1.25
+    shape_prism('d_frame', arch(dw + 0.2, dh), 0.08, M['trim'], H, (gx, -0.1, 0.2), bevel=0.03)
+    shape_prism('d_door', arch(dw, dh), 0.06, M['door'], H, (gx, -0.15, 0.2), bevel=0.02)
+    prim('torus', 'd_ring', M['trim'], (gx, -0.17, 0.2 + dh + 0.05), (1, 1, 1), (math.pi / 2, 0, 0), H, major_radius=0.13, minor_radius=0.03)
+    prim('cyl', 'd_glass', M['win'], (gx, -0.15, 0.2 + dh + 0.05), (0.12, 0.12, 0.02), (math.pi / 2, 0, 0), H, vertices=24)
+    ball('d_knob', M['gold'], (gx + dw / 2 - 0.12, -0.2, 0.95), 0.04, H)
+    # lantern beside the door
+    lx = gx + gw / 2 + 0.25
+    _rbox('l_arm', M['black'], (lx, -0.12, 1.85), (0.05, 0.2, 0.05), H)
+    _rbox('l_top', M['black'], (lx, -0.25, 1.86), (0.2, 0.2, 0.06), H, bevel=0.02)
+    _rbox('l_glass', M['win'], (lx, -0.25, 1.72), (0.15, 0.15, 0.22), H, bevel=0.02)
+    _rbox('l_bot', M['black'], (lx, -0.25, 1.59), (0.18, 0.18, 0.04), H, bevel=0.01)
+    pl = bpy.data.lights.new('lantern', 'POINT'); pl.energy = 45; pl.color = lin('#ffc77a')[:3]; pl.shadow_soft_size = 0.15
+    lo = bpy.data.objects.new('lantern', pl); link(lo); setp(lo, H); lo.location = (lx, -0.4, 1.72)
+    # windows with flower boxes
+    for wx in (-1.45, 1.1):
+        window(M, H, wx)
+    # light inside the house, glowing through the windows
+    for wx in (-1.45, 1.1, gx):
+        li = bpy.data.lights.new('inside', 'POINT'); li.energy = 120; li.color = lin('#ffc47a')[:3]; li.shadow_soft_size = 0.4
+        lo = bpy.data.objects.new('inside', li); link(lo); setp(lo, H); lo.location = (wx, 0.6, 1.3)
+    # snow drifts along the foot of the walls
+    for x in (-1.9, -1.2, 0.8, 1.6, 2.0):
+        ball('drift', M['snow'], (x, -0.25, 0.02), 0.32, H, (1.5, 0.7, 0.45))
+    return H
+
+
+def window(M, H, wx, z0=0.85, w=0.72, h=0.78):
+    y = -0.11
+    for (dx, dz, sx, sz) in ((0, -h / 2, w + 0.16, 0.1), (0, h / 2, w + 0.16, 0.1), (-w / 2, 0, 0.1, h), (w / 2, 0, 0.1, h)):
+        _rbox('w_frame', M['trim'], (wx + dx, y, z0 + h / 2 + dz), (sx, 0.12, sz), H, bevel=0.03)
+    _rbox('w_mullV', M['trim'], (wx, y + 0.01, z0 + h / 2), (0.05, 0.06, h), H, bevel=0.01)
+    _rbox('w_mullH', M['trim'], (wx, y + 0.01, z0 + h / 2), (w, 0.06, 0.05), H, bevel=0.01)
+    _rbox('w_glass', M['win'], (wx, y + 0.03, z0 + h / 2), (w, 0.02, h), H)
+    _rbox('w_box', M['deck'], (wx, y - 0.16, z0 - 0.12), (w + 0.25, 0.26, 0.2), H, bevel=0.03)
+    for i in range(7):
+        fx = wx - w / 2 + 0.05 + i * (w - 0.1) / 6
+        ball('w_leaf', M['leaf'], (fx, y - 0.2, z0 + 0.06), 0.065, H, (1.2, 1, 0.8))
+        ball('w_fl', M['pink'] if i % 3 else M['rose'], (fx + R.uniform(-0.03, 0.03), y - 0.2 + R.uniform(-0.04, 0.04), z0 + 0.15), 0.07, H)
+    snow_cap('w_sill', M['snow'], (wx, y - 0.04, z0 + h + 0.1), (w + 0.2, 0.16, 0.08), H)
+
+
+def paw(mat, parent, at, s, face=-1):
+    """a little paw print emblem facing -Y"""
+    x, y, z = at
+    ball('paw_pad', mat, (x, y, z - s * 0.25), s * 0.55, parent, (1.1, 0.4, 0.9))
+    for i, (dx, dz) in enumerate(((-0.62, 0.32), (-0.22, 0.62), (0.22, 0.62), (0.62, 0.32))):
+        ball('paw_toe', mat, (x + dx * s, y, z + dz * s), s * 0.22, parent, (1, 0.45, 1.15))
+
+
+# ---------------- the rest of the yard ----------------
+def mailbox(M, at=(2.2, -1.0, 0)):
+    G = empty('mailbox', at)
+    _rbox('mb_post', M['post'], (0, 0, 0.62), (0.16, 0.16, 1.24), G, bevel=0.03)
+    _rbox('mb_box', M['box'], (0, 0, 1.43), (0.78, 0.5, 0.48), G, bevel=0.05)
+    _rbox('mb_lid', M['box'], (0, 0, 1.7), (0.9, 0.62, 0.08), G, bevel=0.03)
+    for z in (1.26, 1.43, 1.6):
+        _rbox('mb_plank', M['post'], (0, -0.255, z), (0.74, 0.02, 0.012), G)
+    _rbox('mb_plate', M['deck'], (0, -0.27, 1.45), (0.34, 0.03, 0.28), G, bevel=0.02)
+    paw(M['gold'], G, (0, -0.3, 1.45), 0.08)
+    snow_cap('mb_snow', M['snow'], (0, 0, 1.82), (1.0, 0.7, 0.2), G)
+    star = [(math.cos(math.pi / 2 + i * math.pi / 5) * (0.11 if i % 2 == 0 else 0.045), math.sin(math.pi / 2 + i * math.pi / 5) * (0.11 if i % 2 == 0 else 0.045)) for i in range(10)]
+    shape_prism('mb_star', star, 0.03, M['star'], G, (0.46, -0.28, 1.68), bevel=0.01)
+    pl = bpy.data.lights.new('star', 'POINT'); pl.energy = 6; pl.color = lin('#ffd98f')[:3]
+    lo = bpy.data.objects.new('starL', pl); link(lo); setp(lo, G); lo.location = (0.46, -0.45, 1.68)
+    return G
+
+
+def fence(M, y=3.9, x0=-9.5, x1=9.5):
+    G = empty('fence', (0, 0, 0))
+    n = int((x1 - x0) / 0.36)
+    for i in range(n + 1):
+        x = x0 + i * 0.36
+        _rbox('f_pk', M['trim'], (x, y, 0.42), (0.16, 0.06, 0.84), G, bevel=0.035)
+        snow_cap('f_cap', M['snow'], (x, y, 0.88), (0.2, 0.12, 0.08), G)
+    for z in (0.3, 0.62):
+        _rbox('f_rail', M['trim'], (0, y + 0.06, z), (x1 - x0, 0.05, 0.08), G, bevel=0.02)
+    return G
+
+
+def pine(M, at, s=1.0, deco=True):
+    G = empty('pine', at); G.scale = (s, s, s)
+    _rbox('pn_trunk', M['post'], (0, 0, 0.35), (0.25, 0.25, 0.7), G, bevel=0.04)
+    for i, (r, h, z) in enumerate(((1.15, 1.5, 0.55), (0.9, 1.3, 1.45), (0.62, 1.1, 2.25))):
+        prim('cone', 'pn_t', M['pine'], (0, 0, z + h / 2), (r, r, h / 2), parent=G, subd=1, vertices=20, radius1=1, depth=2)
+        prim('cone', 'pn_s', M['snow'], (0, -0.02, z + h / 2 + 0.12), (r * 0.86, r * 0.86, h / 2 * 0.8), parent=G, subd=1, vertices=20, radius1=1, depth=2)
+        if deco:
+            for k in range(5):
+                a = R.uniform(-2.6, -0.5); rr = r * 0.78
+                ball('pn_bauble', M['gold'] if k % 2 else M['lightb'], (math.cos(a) * rr, math.sin(a) * rr, z + 0.3 + R.uniform(0, 0.25)), 0.07 if k % 2 else 0.04, G)
+    snow_cap('pn_top', M['snow'], (0, 0, 3.4), (0.28, 0.28, 0.3), G)
+    return G
+
+
+def fluffy_tree(M, at, s=1.0):
+    """a round snow-covered tree (white felt puffs) with a few pink bows and little lights"""
+    G = empty('ftree', at); G.scale = (s, s, s)
+    _rbox('ft_trunk', M['post'], (0, 0, 0.6), (0.22, 0.22, 1.2), G, bevel=0.04)
+    for (x, y, z, r) in ((0, 0, 1.9, 0.95), (0.7, -0.1, 1.55, 0.6), (-0.7, 0, 1.6, 0.62), (0.2, -0.2, 2.6, 0.6), (-0.35, -0.3, 2.3, 0.5)):
+        ball('ft_puff', M['snow'], (x, y, z), r, G)
+    for k in range(6):
+        a = R.uniform(-2.8, -0.4); ball('ft_l', M['lightb'] if k % 2 else M['bow'], (math.cos(a) * 0.9, math.sin(a) * 0.9 - 0.1, 1.5 + R.uniform(0, 1.1)), 0.05 if k % 2 else 0.08, G)
+    return G
+
+
+def bush(M, at, s=1.0):
+    G = empty('bush', at); G.scale = (s, s, s)
+    for (x, y, z, r) in ((0, 0, 0.32, 0.42), (0.38, 0.05, 0.25, 0.32), (-0.38, 0.05, 0.26, 0.33)):
+        ball('b_puff', M['bush'], (x, y, z), r, G)
+    ball('b_snow', M['snow'], (0, -0.02, 0.62), 0.42, G, (1.4, 0.85, 0.35))
+    return G
+
+
+def props(M):
+    # a clay food bowl by the porch, a pot of tulips by the mailbox, a candy-striped ball, soft snow mounds
+    B = empty('bowl', (-0.1, -2.0, 0))
+    prim('torus', 'bw', M['clay'], (0, 0, 0.08), (1, 1, 0.8), parent=B, major_radius=0.26, minor_radius=0.07)
+    prim('cyl', 'bw_in', M['clay'], (0, 0, 0.05), (0.26, 0.26, 0.04), parent=B, vertices=24)
+    for i in range(5): ball('bw_kib', M['deck'], (R.uniform(-0.12, 0.12), R.uniform(-0.12, 0.12), 0.11), 0.045, B)
+    Pt = empty('pot', (2.95, -0.35, 0))
+    prim('cyl', 'pot', M['clay'], (0, 0, 0.18), (0.2, 0.2, 0.18), parent=Pt, subd=1, vertices=20)
+    _rbox('pot_rim', M['clay'], (0, 0, 0.36), (0.46, 0.46, 0.08), Pt, bevel=0.03)
+    for i, (x, y) in enumerate(((-0.08, 0), (0.08, 0.03), (0, -0.08))):
+        prim('cyl', 'stem', M['leaf'], (x, y, 0.5), (0.012, 0.012, 0.16), parent=Pt, vertices=8)
+        ball('tulip', M['rose'] if i != 1 else M['pink'], (x, y, 0.68), 0.065, Pt, (1, 1, 1.25))
+    snow_cap('pot_s', M['snow'], (0, 0, 0.42), (0.36, 0.36, 0.06), Pt)
+    cb = ball('candy', M['candyW'], (-2.9, -2.7, 0.17), 0.17)
+    for i in range(3):
+        prim('torus', 'candy_s', M['candyR'], (-2.9, -2.7, 0.17), (1, 1, 1), (R.uniform(0, 3), R.uniform(0, 3), 0), major_radius=0.16, minor_radius=0.03)
+    for (x, y, s) in ((2.9, -3.0, 1.0), (-3.6, -1.8, 0.8), (3.4, -7.2, 1.3), (-3.3, -7.6, 1.1), (1.2, 1.2, 0.6), (-1.6, -3.0, 0.5), (1.5, -2.9, 0.45), (-2.2, -8.6, 1.4), (2.0, -9.0, 1.3), (4.2, -2.0, 0.8),
+                    (-5.2, -4.3, 0.9), (5.5, -4.8, 1.0), (-6.4, -2.6, 1.1), (6.6, -2.2, 1.2), (-5.6, -8.2, 1.4), (5.8, -8.4, 1.4)):
+        ball('mound', M['snow'], (x, y, -0.05), 0.55 * s, None, (1.5, 1.0, 0.6))
+    # a trail of little paw prints across the snow, from the porch out into the yard
+    pm = M.setdefault('print', felt('printf', '#ead9cc', sheen=0.3, sub=0.3, bump=0.2, scale=60))
+    for i in range(14):
+        t = i / 13; x = -1.2 + t * 3.4 + 0.25 * math.sin(t * 5); y = -1.9 - t * 4.2; side = 1 if i % 2 else -1
+        ang = math.atan2(-4.2, 3.4 + 1.25 * math.cos(t * 5))
+        px, py = x + side * 0.09 * math.cos(ang + math.pi / 2), y + side * 0.09 * math.sin(ang + math.pi / 2)
+        G = empty('print', (px, py, 0.004)); G.rotation_euler = (0, 0, ang - math.pi / 2)
+        ball('pr_pad', pm, (0, 0, 0), 0.05, G, (1.1, 0.9, 0.08))
+        for dx, dy in ((-0.045, 0.055), (-0.015, 0.075), (0.015, 0.075), (0.045, 0.055)):
+            ball('pr_toe', pm, (dx, dy, 0), 0.017, G, (1, 1.2, 0.1))
+
+
+def ground(M):
+    g = prim('plane', 'ground', M['snow'], (0, -15.0, 0), (60, 40, 1), size=1)          # y up to 5: the yard
+    prim('plane', 'groundFar', M['snow'], (0, 30.0, 0), (90, 50, 1), size=1)             # beyond: under the far trees
+    return g
+
+
+def build_yard():
+    M = mats()
+    cottage(M); mailbox(M); fence(M); props(M); ground(M)
+    bush(M, (3.4, 3.0, 0), 1.1); bush(M, (-4.3, 2.4, 0), 1.2); bush(M, (1.6, 3.3, 0), 0.9); bush(M, (4.4, -0.2, 0), 0.9)
+    # the yard goes on to both sides now (the view pans): a snowman and a lamp on the left, a sled and more trees on the right
+    lamp_post(M, (-5.6, -0.4, 0)); sled(M, (4.3, -2.7, 0))           # (the snowman is the game's own: Parker builds it on snowy days)
+    bush(M, (-6.4, 2.6, 0), 1.2); bush(M, (6.2, 2.9, 0), 1.1); bush(M, (-3.0, 3.1, 0), 0.8)
+    pine(M, (-7.6, 1.4, 0), 1.25); fluffy_tree(M, (7.4, 1.0, 0), 1.15)
+    for (x, y, s, kind) in ((-4.4, 7.0, 1.6, 'p'), (4.3, 6.5, 1.7, 'f'), (-1.4, 10.5, 2.0, 'f'), (2.0, 11.0, 2.1, 'p'), (6.8, 12.0, 2.3, 'p'), (-6.8, 12.5, 2.3, 'f'),
+                              (-3.4, 16, 2.6, 'p'), (4.8, 17, 2.7, 'f'), (0.6, 19, 2.8, 'p'), (-8.5, 18, 2.8, 'p'), (9.0, 19, 2.9, 'f'),
+                              (-10.5, 8.5, 1.8, 'f'), (10.8, 9.0, 1.9, 'p'), (-13.5, 14, 2.4, 'p'), (13.5, 13.5, 2.4, 'f'), (-16, 20, 2.9, 'f'), (16.5, 21, 3.0, 'p')):
+        (pine if kind == 'p' else fluffy_tree)(M, (x, y, 0), s)
+    for (x, y, z, s) in ((-5.5, 40, 14.0, 1.0), (6.0, 42, 17.5, 1.25), (1.0, 45, 11.5, 0.8), (-9.0, 44, 20.0, 1.1), (11.0, 46, 12.5, 0.9),
+                         (-20.0, 44, 15.0, 1.1), (19.0, 43, 18.5, 1.0), (-15.0, 48, 24.0, 0.9), (24.0, 50, 13.0, 1.2)):
+        cloud(M, (x, y, z), s)
+    return M
+
+
+def cloud(M, at, s=1.0):
+    """a felt cloud: a few soft puffs, a little fuzzy, lit warm from below"""
+    els = [('ell', (0, 0, 0), (2.4, 1.0, 1.0)), ('ell', (-1.4, 0, -0.15), (1.5, 0.9, 0.8)), ('ell', (1.5, 0, -0.1), (1.6, 0.9, 0.85)), ('ell', (0.3, 0, 0.55), (1.3, 0.8, 0.9))]
+    ob = blob('cloud', els, M.setdefault('cloud', felt('cloudf', '#fbeedd', '#f5e2cc', sheen=1.0, sub=0.4, emit=0.25)), res=0.08, loc=at)
+    ob.scale = (s, s, s * 0.85)
+    fur(ob, 1200, 0.05, children=8, rough=0.02, radius=0.004)
+    return ob
+
+
+def dandelion(M, at):
+    """a felt dandelion (dd_*): leaves on the snow, a stem, a puffy yellow head"""
+    G = empty('dd_root', tuple(at))
+    yel = M.setdefault('dyel', felt('dyel', '#ffd24a', '#f7bf2f', sheen=1.0, sub=0.3, emit=0.15)); grn = M['leaf']
+    for i in range(3):
+        a = i * 2.1 + 0.3
+        ball('dd_leaf', grn, (math.cos(a) * 0.13, math.sin(a) * 0.13, 0.02), 0.13, G, (1.0, 0.35, 0.18)).rotation_euler = (0, 0, a)
+    prim('cyl', 'dd_stem', grn, (0, 0, 0.17), (0.018, 0.018, 0.17), parent=G, vertices=10)
+    ball('dd_head', yel, (0, 0, 0.36), 0.085, G, (1, 1, 0.75))
+    for i in range(14):
+        a = i / 14 * math.tau
+        p = ball('dd_pet', yel, (math.cos(a) * 0.1, math.sin(a) * 0.1, 0.34), 0.05, G, (1.0, 0.45, 0.28)); p.rotation_euler = (0, 0.3, a)
+    for o in G.children: o.name = 'dd_' + o.name
+    return G
+
+
+def snowman(M, at):
+    """a snowman with a red felt scarf, coal eyes and buttons, a carrot nose and twig arms"""
+    G = empty('snowman', at)
+    for z, r in ((0.42, 0.44), (1.0, 0.33), (1.47, 0.25)):
+        ball('sm_ball', M['snow'], (0, 0, z), r, G)
+    for sx in (-1, 1):
+        ball('sm_eye', M['coal'], (sx * 0.085, -0.22, 1.53), 0.03, G)
+        prim('cyl', 'sm_arm', M['post'], (sx * 0.45, 0, 1.12), (0.018, 0.018, 0.26), (0, sx * 1.0, 0), G, vertices=8)
+    for z in (0.95, 1.08): ball('sm_btn', M['coal'], (0, -0.32, z), 0.028, G)
+    prim('cone', 'sm_nose', M['carrot'], (0, -0.31, 1.46), (0.045, 0.045, 0.11), (math.pi / 2 + 0.1, 0, 0), G, vertices=16, radius1=1, depth=2)
+    prim('torus', 'sm_scarf', M['scarf'], (0, 0, 1.24), (1, 1, 0.9), parent=G, major_radius=0.25, minor_radius=0.06)
+    _rbox('sm_tail', M['scarf'], (0.12, -0.24, 1.08), (0.1, 0.05, 0.3), G, (0.2, 0, 0.25), bevel=0.02)
+    return G
+
+
+def lamp_post(M, at):
+    """a garden lamp, glowing warm"""
+    G = empty('lamp', at)
+    prim('cyl', 'lp_pole', M['lamp'], (0, 0, 0.95), (0.06, 0.06, 0.95), parent=G, vertices=16)
+    prim('cyl', 'lp_foot', M['lamp'], (0, 0, 0.06), (0.16, 0.16, 0.06), parent=G, vertices=16)
+    _rbox('lp_top', M['lamp'], (0, 0, 2.32), (0.34, 0.34, 0.08), G, bevel=0.03)
+    _rbox('lp_glass', M['win'], (0, 0, 2.12), (0.24, 0.24, 0.32), G, bevel=0.03)
+    _rbox('lp_base', M['lamp'], (0, 0, 1.94), (0.3, 0.3, 0.06), G, bevel=0.02)
+    snow_cap('lp_snow', M['snow'], (0, 0, 2.42), (0.38, 0.38, 0.12), G)
+    pl = bpy.data.lights.new('lampL', 'POINT'); pl.energy = 60; pl.color = lin('#ffc27a')[:3]; pl.shadow_soft_size = 0.2
+    lo = bpy.data.objects.new('lampL', pl); link(lo); setp(lo, G); lo.location = (0, -0.2, 2.1)
+    return G
+
+
+def sled(M, at):
+    """a little wooden sled with red runners"""
+    G = empty('sled', at); G.rotation_euler = (0, 0, 0.35)
+    for i in range(4): _rbox('sl_slat', M['deck'], (-0.27 + i * 0.18, 0, 0.26), (0.14, 0.9, 0.04), G, bevel=0.015)
+    for sx in (-1, 1):
+        _rbox('sl_run', M['candyR'], (sx * 0.3, 0, 0.1), (0.05, 1.0, 0.05), G, bevel=0.02)
+        prim('torus', 'sl_curl', M['candyR'], (sx * 0.3, 0.5, 0.2), (1, 1, 1), (0, math.pi / 2, 0), G, major_radius=0.11, minor_radius=0.025)
+        for y in (-0.3, 0.3): _rbox('sl_leg', M['candyR'], (sx * 0.3, y, 0.18), (0.04, 0.04, 0.16), G)
+    snow_cap('sl_snow', M['snow'], (0.05, -0.1, 0.32), (0.4, 0.4, 0.06), G)
+    return G
+
+
+# ---------------- seasons ----------------
+SNOWY = ('h_snowF', 'h_lip', 'h_snowRidge', 'h_chimS', 'g_snow', 'w_sill', 'mb_snow', 'f_cap', 'pn_s', 'pn_top', 'b_snow', 'lp_snow', 'pot_s',
+         'drift', 'mound', 'pr_pad', 'pr_toe', 'sm_', 'sl_')
+
+
+def apply_season(M, season):
+    """the same yard in another season: winter is as built; spring swaps the snow for grass and blossom, packs the snow things away"""
+    if season == 'winter': return
+    grass = felt('grass', '#9bcd74', '#86c063', sheen=0.6, sub=0.1, bump=0.35, scale=60, var_scale=0.5)
+    blossom = felt('blossom', '#f7c6d4', '#f0aec4', sheen=0.9, sub=0.3)
+    for o in bpy.data.objects:
+        if o.type != 'MESH': continue
+        if any(o.name.startswith(k) for k in SNOWY): o.hide_render = True
+        elif o.name.startswith('ground'): o.data.materials[0] = grass
+        elif o.name.startswith('ft_puff'): o.data.materials[0] = blossom
+    # soft grass tufts dotted over the lawn (linked copies of one little tuft), and a few in flower
+    tuft_mat = felt('tuft', '#79b45e', '#6aa553', sheen=0.6, sub=0.1)
+    bpy.ops.mesh.primitive_cone_add(vertices=6, radius1=0.035, depth=0.16); src = bpy.context.object; src.name = 'tuft_src'
+    src.data.materials.append(tuft_mat); src.location = (0, 0, -50)
+    for i in range(170):
+        x, y = R.uniform(-8.5, 8.5), R.uniform(-10.5, 3.2)
+        if -3.4 < x < 1.9 and -1.6 < y < 3.2: continue            # not on the house / porch
+        for k in range(3):
+            t = bpy.data.objects.new('tuft', src.data); link(t)
+            t.location = (x + R.uniform(-0.05, 0.05), y + R.uniform(-0.05, 0.05), 0.06); t.rotation_euler = (R.uniform(-0.35, 0.35), R.uniform(-0.35, 0.35), 0)
+            t.scale = (1, 1, R.uniform(0.7, 1.3))
+    bpy.data.objects.remove(src, do_unlink=True)
+    for (x, y) in ((-2.6, -8.0), (2.8, -7.6), (-5.4, -5.6), (5.6, -5.0), (0.6, -9.6), (-4.0, -3.0)):
+        for k in range(5):
+            fx, fy = x + R.uniform(-0.3, 0.3), y + R.uniform(-0.2, 0.2)
+            ball('fl_head', (M['pink'], M['candyW'], M['rose'])[k % 3], (fx, fy, 0.12), 0.05, None)
+    # little flower patches along the fence and by the house
+    for (x, y) in ((-3.6, 2.9), (-2.2, 3.2), (2.6, 3.0), (4.6, 2.6), (-6.0, 1.6), (6.2, 1.8), (-3.4, -0.4), (3.6, 0.2)):
+        for k in range(7):
+            fx, fy = x + R.uniform(-0.35, 0.35), y + R.uniform(-0.2, 0.2)
+            ball('fl_leaf', M['leaf'], (fx, fy, 0.05), 0.07, None, (1.2, 1, 0.6))
+            ball('fl_head', (M['pink'], M['rose'], M['dyel'] if 'dyel' in M else M['pink'], M['candyW'])[k % 4], (fx, fy, 0.13), 0.055, None)

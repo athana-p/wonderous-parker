@@ -46,11 +46,19 @@ def paint_face(path, face, mouth, eyes, nose):
     for (ex, ez) in eyes:                                   # brow dots (his are cream, like his ears)
         ell(dr, ex - (0.004 if ex > 0 else -0.004), ez + 0.1, 0.03, 0.022, (236, 206, 172, 255))
     ink = (66, 44, 38, 255); line = (139, 86, 76, 255)
-    if face != 'open':                                      # closed eyes: happy ^ ^ or soft u u
+    if face != 'open':                                      # closed eyes: happy ^ ^, squint > <, sleepy, or soft u u
         for (ex, ez) in eyes:
             if face == 'happy': arc(dr, ex, ez - 0.018, 0.034, 205, 335, 0.012, ink)
+            elif face == 'squint':
+                o = 0.028 if ex > 0 else -0.028
+                dr.line([P(ex - o, ez + 0.022), P(ex + o * 0.9, ez), P(ex - o, ez - 0.022)], fill=ink, width=int(L(0.012)), joint='curve')
+            elif face == 'sleepy':                           # heavy lids: a flat top line and a little dark below it
+                ell(dr, ex, ez - 0.012, 0.03, 0.017, ink); dr.rectangle([P(ex - 0.04, ez + 0.02)[0], P(ex - 0.04, ez + 0.02)[1], P(ex + 0.04, ez - 0.006)[0], P(ex + 0.04, ez - 0.006)[1]], fill=(0, 0, 0, 0))
+                dr.line([P(ex - 0.036, ez - 0.004), P(ex + 0.036, ez - 0.004)], fill=ink, width=int(L(0.011)))
             else: arc(dr, ex, ez + 0.012, 0.034, 25, 155, 0.011, ink)
     nx, nz = nose; top = nz - 0.024; mid = top - 0.018
+    if mouth == 'yawn':                                     # a great big yawn: a tall dark oval, the tongue curled at the bottom
+        ell(dr, 0, mid - 0.04, 0.034, 0.046, (122, 52, 62, 255)); ell(dr, 0, mid - 0.07, 0.024, 0.016, (243, 140, 158, 255))
     if mouth == 'open':                                     # the ω opens a little, the tongue peeks out
         pts = [P(-0.034, mid - 0.004), P(-0.02, mid - 0.034), P(0, mid - 0.042), P(0.02, mid - 0.034), P(0.034, mid - 0.004)]
         dr.polygon(pts, fill=(150, 70, 78, 255))
@@ -168,7 +176,7 @@ def build(face='open', mouth='smile', hair=False, fur_k=1.0, tex_dir='/tmp'):
     na = Vector((0, 0.62, 0.78)).normalized(); nc = Vector((0, 0.36, 0.2)); hw = 0.022
     for side, mat in ((1, M['hYellow']), (-1, M['hGreen'])):
         band(body, 'pk_neck' + ('Y' if side > 0 else 'G'), mat, pivot, [(nc + na * hw, na), (nc - na * hw, -na), ((0, 0, 0), (-side, 0, 0))])
-    gy, gw = 0.13, 0.026
+    gy, gw = 0.215, 0.026          # just behind his front legs (they start at y 0.26), well clear of the hind legs
     band(body, 'pk_girthR', M['hRed'], pivot, [((0, gy + gw, 0), (0, 1, 0)), ((0, gy - gw, 0), (0, -1, 0)), ((0, 0, 0.0), (0, 0, -1))])
     band(body, 'pk_girthK', M['hKhaki'], pivot, [((0, gy + gw, 0), (0, 1, 0)), ((0, gy - gw, 0), (0, -1, 0)), ((0, 0, 0.0), (0, 0, 1))], lift=0.001)
     band(body, 'pk_back', M['hNavy'], pivot, [((0.016, 0, 0), (1, 0, 0)), ((-0.016, 0, 0), (-1, 0, 0)), ((0, 0.33, 0), (0, 1, 0)), ((0, gy, 0), (0, -1, 0)), ((0, 0, 0.12), (0, 0, -1))], lift=0.003)
@@ -189,12 +197,20 @@ def build(face='open', mouth='smile', hair=False, fur_k=1.0, tex_dir='/tmp'):
     return P
 
 
-def pose(P, sit=0.0, lie=0.0, walk=0.0, phase=0.0, wag=0.0, yaw=0.0, pitch=0.0, tilt=0.0, drop=0.0, hop=0.0, heading=0.0, x=0.0, y=0.0, ears=0.0):
-    """the rig: the body tips up to sit and sinks to lie; legs follow shoulders and hips; the head stays level"""
+def pose(P, sit=0.0, lie=0.0, walk=0.0, phase=0.0, wag=0.0, yaw=0.0, pitch=0.0, tilt=0.0, drop=0.0, hop=0.0, heading=0.0, x=0.0, y=0.0, ears=0.0,
+         bow=0.0, roll=0.0, legup=0.0, paw=0.0, hindback=0.0, lean=0.0, twist=0.0, splay=0.0, spread=0.0):
+    """the rig: the body tips up to sit and sinks to lie; legs follow shoulders and hips; the head stays level.
+    bow: front down, rump up (play bow) · roll: turn over onto his back (radians) with legup: paws in the air ·
+    paw: lift his right front paw · hindback: stretch his left hind leg out behind · lean: shift the body forward (+) or back (-) ·
+    twist: turn the body about its length (a shake) · splay: legs out to the sides and back (flat on a hot day) ·
+    spread: front paws apart (on his back, so the chest strap runs cleanly between them)"""
     s = math.sin(phase); bob = abs(math.cos(phase)) * 0.025 * walk
-    P['root'].location = (x, y, hop); P['root'].rotation_euler = (0, 0, heading)
-    a = 0.62 * sit; pz = 0.30 - 0.08 * sit - 0.145 * lie + bob; py = -0.17 + 0.05 * sit
-    P['pivot'].location = (0, py, pz); P['pivot'].rotation_euler = (a, math.sin(phase) * 0.03 * walk, 0)
+    a = 0.62 * sit - 0.42 * bow; pz = 0.30 - 0.08 * sit - 0.145 * lie + bob + 0.03 * bow; py = -0.17 + 0.05 * sit + lean
+    # turned over (roll about his length): lift him so the side / back of his body just rests on the ground
+    zc, cr, sr = pz + 0.06, math.cos(roll), math.sin(roll)
+    lift = (math.sqrt((0.21 * sr) ** 2 + (0.215 * cr) ** 2) - zc * cr) if roll else 0.0
+    P['root'].location = (x, y, hop + max(0.0, lift)); P['root'].rotation_euler = (0, roll, heading)
+    P['pivot'].location = (0, py, pz); P['pivot'].rotation_euler = (a, math.sin(phase) * 0.03 * walk + twist, 0)
     P['neck'].location = (0, 0.36 + drop * 0.25, 0.2 - drop); P['neck'].rotation_euler = (-a - pitch, tilt, yaw)
     P['tail'].rotation_euler = (0, math.sin(wag) * 0.45, 0)
     for e, sx in zip(P['ears'], (-1, 1)): e.rotation_euler = (-0.06 - ears, sx * 0.3, 0)
@@ -205,7 +221,11 @@ def pose(P, sit=0.0, lie=0.0, walk=0.0, phase=0.0, wag=0.0, yaw=0.0, pitch=0.0, 
         L.location = (sx * (0.1 if front else 0.115), yy, z)
         sw = (s if (sx > 0) == bool(front) else -s) * 0.6 * walk
         if front:
-            L.rotation_euler = (-sw + 1.45 * lie, 0, 0); L.scale = (1, 1, (1 - lie) * max(0.6, min(1.6, z / L0)) + lie * 0.85)
+            fold = max(lie, bow * 0.9)
+            L.rotation_euler = (-sw + 1.45 * fold + legup * 1.1 + (paw if sx > 0 else 0), sx * (0.9 * splay + 0.5 * spread), 0)
+            L.scale = (1, 1, (1 - fold) * max(0.6, min(1.6, z / L0)) + fold * 0.85 - 0.12 * legup)
         else:
-            m = max(sit, lie); L.rotation_euler = (-sw + 1.25 * m, sx * 0.35 * lie, 0); L.scale = (1, 1, (1 - m) * max(0.6, min(1.4, z / L0)) + m * 0.8)
+            m = max(sit, lie); back = (hindback if sx < 0 else 0) + 1.3 * splay
+            L.rotation_euler = (-sw + 1.25 * m * (1 - splay) - back + legup * 0.7, sx * 0.35 * lie + sx * 0.5 * splay, 0)
+            L.scale = (1, 1, (1 - m) * max(0.6, min(1.4, z / L0)) + m * 0.8 - 0.1 * legup)
     bpy.context.view_layer.update()

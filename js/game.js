@@ -540,7 +540,7 @@ function parkerDrawing() {
   if (P.noseSnowUntil > TT && !/^parker\.(shake|belly)/.test(key)) key += '|sn';
   return { key, sx, lift };
 }
-function parkerCenter() { if (P.inRoom) return roomParkerCenter(); if (P.mode === 'inhouse') return [DOOR.x, Y(DOOR.d) - 18]; const s = depthScale(P.d), lying = isLying(); return [P.x + (lying ? 20 : 4) * P.face * s, Y(P.d) - (lying ? 34 : 64) * s]; }
+function parkerCenter() { if (P.inRoom) return roomParkerCenter(); if (P.mode === 'inhouse') return [DOOR.x, Y(DOOR.d) - 18]; const c3 = parkerCenter3(); if (c3) return c3; const s = depthScale(P.d), lying = isLying(); return [P.x + (lying ? 20 : 4) * P.face * s, Y(P.d) - (lying ? 34 : 64) * s]; }
 
 // ---------- particles ----------
 const FX = [];
@@ -569,7 +569,7 @@ function drawFX() {
 function sleepZ() {
   if (!P.present || !/sleep|nap|inhouse/.test(P.mode) || (P.mode === 'inhouse' && TT < (P.data.peekUntil || 0))) return;
   const k = Math.floor(TT / 2.2);
-  if (k !== P.lastZ) { P.lastZ = k; const [x, y] = parkerCenter(); fx({ type: 'spr', key: 'fx.z', x: x + 30 * P.face, y: y - 26, vx: 6 * P.face, vy: -14, sway: k, life: 2.6, rot: -0.15 }); }
+  if (k !== P.lastZ) { P.lastZ = k; const h = P.mode !== 'inhouse' && anchor3('head'), [x, y] = h ? [h[0] - 26 * P.face, h[1] + 22] : parkerCenter(); fx({ type: 'spr', key: 'fx.z', x: x + 30 * P.face, y: y - 26, vx: 6 * P.face, vy: -14, sway: k, life: 2.6, rot: -0.15 }); }   // from the top of his head
 }
 
 // ---------- render ----------
@@ -636,9 +636,11 @@ function drawScene() {
       const goin = P.mode === 'goin' ? clamp((TT - P.t0) / 0.5) : 0;     // the rendered frames carry their own soft shadow
       if (!drawParker3(ctx, dr, 1 - goin, 1 - 0.3 * goin)) drawSprite(sprite(dr.key), P.x, Y(P.d) - dr.lift, { sx: dr.sx, scale: s * (1 - 0.3 * goin), alpha: 1 - goin });
       if (P.mode === 'turn') ART.draw('fx.glow', ctx, P.x, Y(P.d) - 50 * s, 46, '255,240,200', 0.5);
-      if (P.hold === 'twig' && !/^(twigput)$/.test(P.mode)) drawSprite(sprite('item.twig|0.55'), P.x + (P.mode === 'sniff' ? 66 : 70) * P.face * s * Math.abs(dr.sx), Y(P.d) - (P.mode === 'sniff' ? 26 : 56) * s - dr.lift, { scale: s, sx: P.face, rot: 0.1 });
-      if (P.hold === 'ball' && !/^(sit|present|wag|tilt|sigh)$/.test(P.mode)) drawSprite(sprite('item.ball|0.42'), P.x + (P.mode === 'pickup' ? 66 : 70) * P.face * s * Math.abs(dr.sx), Y(P.d) - (P.mode === 'pickup' ? 26 : 56) * s - dr.lift, { scale: s, rot: BALL.rot });   // the ball in his mouth
-      if (P.carrying && P.mode !== 'gift') drawSprite(sprite('item.card|0.5'), P.x + 64 * P.face * s * Math.abs(dr.sx), Y(P.d) - 72 * s - dr.lift, { scale: s, rot: 0.15 * P.face });   // the card in his mouth on the way
+      const mouth = anchor3('mouth');                // (the rendered frame's mouth; the paper offsets if there is none)
+      if (P.hold === 'twig' && !/^(twigput)$/.test(P.mode)) drawSprite(sprite('item.twig|0.55'), mouth ? mouth[0] + 8 * P.face * s : P.x + (P.mode === 'sniff' ? 66 : 70) * P.face * s * Math.abs(dr.sx), mouth ? mouth[1] + 6 * s : Y(P.d) - (P.mode === 'sniff' ? 26 : 56) * s - dr.lift, { scale: s, sx: P.face, rot: 0.1 });
+      if (P.hold === 'ball' && !/^(sit|present|wag|tilt|sigh)$/.test(P.mode)) drawSprite(sprite('item.ball|0.42'), mouth ? mouth[0] + 4 * P.face * s : P.x + (P.mode === 'pickup' ? 66 : 70) * P.face * s * Math.abs(dr.sx), mouth ? mouth[1] + 10 * s : Y(P.d) - (P.mode === 'pickup' ? 26 : 56) * s - dr.lift, { scale: s, rot: BALL.rot });   // the ball in his mouth
+      if (P.carrying && P.mode !== 'gift') drawSprite(sprite('item.card|0.5'), mouth ? mouth[0] + 6 * P.face * s : P.x + 64 * P.face * s * Math.abs(dr.sx), mouth ? mouth[1] + 4 * s : Y(P.d) - 72 * s - dr.lift, { scale: s, rot: 0.15 * P.face });   // the card in his mouth on the way
+      const h3 = mouth && held3(dr.key); if (h3) drawSprite(sprite(`item.${h3}|0.5`), mouth[0] + 6 * P.face * s, mouth[1] + 4 * s, { scale: s, rot: 0.15 * P.face });   // the card he brings you, the toy he won
       if (P.mode === 'gift') ART.draw('fx.glow', ctx, P.x, Y(P.d) - 70 * s, 70, '255,236,170', 0.25 + 0.08 * Math.sin(TT * 2.5));
       if (/^sun|catsun/.test(P.mode)) ART.draw('fx.glow', ctx, P.x + 14 * P.face * s, Y(P.d) - 30 * s, 84, '255,232,170', 0.3 + 0.05 * Math.sin(TT * 1.3));   // warm in the sun
     }

@@ -54,6 +54,7 @@ function skyTopOf(img) {            // the colour at the very top of the sky, to
 
 // ---------- the camera follows Parker when he nears an edge of the view ----------
 function stage3dCamera(dt) {
+  track3(dt);
   if (!P.present || ROOMV.on) { CAM3.x += (CAM3.goal - CAM3.x) * (1 - Math.exp(-3 * dt)); return; }
   const sx = P.x - CAM3.x, edge = 110;
   if (sx < edge) CAM3.goal = P.x - edge; else if (sx > SCENE_W - edge) CAM3.goal = P.x - (SCENE_W - edge);
@@ -88,26 +89,65 @@ function drawGlows3(ctx) {
 }
 
 // ---------- Parker: his paper pose (parkerDrawing) tells us which rendered frame to show ----------
-function parkerFrame3(dr) {
-  const k = dr.key, f = Math.floor((TT - P.t0) * 12), wag = Math.floor(TT * 6) % 4, blink = /\|blink\|/.test(k + '|');
-  const base = k.split('|')[0].replace('parker.', ''), expr = k.split('|')[1] || '';
-  if (/^(trot|run|gallop)$/.test(base)) return { n: 'walk' + (Math.floor(TT * 10) % 8), flip: dr.sx < 0 };
-  if (/^(lie|belly|flat|pant|stiff)$/.test(base) || /sleep|nap|stir|sunnap|catsun|chew|roll/.test(P.mode)) {
-    if (/sleepy|sleep/.test(expr) || /^(sleep|nap|sunnap|catsun)$/.test(P.mode)) return { n: 'sleep' + (Math.floor(TT / 1.6) % 2), flip: P.face < 0 };
-    return { n: 'lie' + (Math.floor(TT * 4) % 2), flip: P.face < 0 };
-  }
-  if (base === 'sit') {
-    if (expr === 'happy') return { n: 'happy' + (Math.floor(TT * 8) % 2), flip: P.face < 0 };
-    return { n: blink ? 'blink' : 'sit' + (Math.floor(TT * 4) % 2), flip: P.face < 0 };
-  }
-  if (base === 'door') return null;                 // he's indoors, peeking: nothing in the yard
-  return { n: blink ? 'blink' : 'idle' + wag, flip: P.face < 0 };       // stand, look, sniff, bow, shake, tug...: standing for now
+// which way he is walking: across (side frames), toward the camera or away (from how he actually moved)
+const MOVE3 = { x: null, d: 0, vx: 0, vd: 0 };
+function track3(dt) {
+  if (MOVE3.x == null || dt <= 0) { MOVE3.x = P.x; MOVE3.d = P.d; return; }
+  const k = 1 - Math.exp(-10 * dt);
+  MOVE3.vx += ((P.x - MOVE3.x) / dt - MOVE3.vx) * k; MOVE3.vd += ((P.d - MOVE3.d) / dt - MOVE3.vd) * k; MOVE3.x = P.x; MOVE3.d = P.d;
 }
+function walkDir3() { const ax = Math.abs(MOVE3.vx), ad = Math.abs(MOVE3.vd) * 1.8; return ad > ax && ad > 8 ? (MOVE3.vd < 0 ? 'walkf' : 'walkb') : 'walk'; }
+function parkerFrame3(dr) {
+  const parts = dr.key.split('|'), base = parts[0].replace('parker.', ''), expr = parts[1] || '', m = P.mode;
+  const flip = (dr.sx || P.face) < 0, alt = (n, rate) => Math.floor(TT * rate) % n;
+  const blink = TT > P.blinkAt && TT < P.blinkAt + 2 / 12;
+  if (base === 'door' || m === 'inhouse') return null;                       // indoors, peeking out: not in the yard
+  if (base === 'trot' || base === 'gallop') {
+    const dir = walkDir3(), rate = P.data && P.data.slow ? 6 : 11;
+    return { n: dir + alt(8, rate), flip: dir === 'walk' ? flip : MOVE3.vx < -4 };
+  }
+  if (m === 'turn') return { n: 'turn', flip: false };
+  if (base === 'sit') {
+    if (expr === 'yawn') return { n: 'yawn', flip };
+    if (expr === 'happy') return { n: (dr.lift > 4 ? 'happy' : 'sithappy') + alt(2, 8), flip };      // in the air: the standing ^^ frames
+    if (expr === 'content') return { n: 'sitcontent', flip };
+    if (expr === 'sleepy') return { n: 'sitsleepy', flip };
+    if (expr === 'blink') return { n: 'sitblink', flip };
+    return { n: 'sit' + alt(2, /wag|arrive|gift|pose|expect|waitthrow/.test(m) ? 7 : 2), flip };
+  }
+  if (base === 'lie') {
+    if (expr === 'sleepy') return { n: 'sleep' + alt(2, 0.7), flip };
+    if (expr === 'happy') return { n: 'belly' + alt(2, 6), flip };          // rolling: belly up between the turns
+    return { n: 'lie' + alt(2, expr === 'pant' ? 5 : 2), flip };
+  }
+  if (base === 'belly') return { n: 'belly' + alt(2, 5), flip };
+  if (base === 'flat') return { n: 'flat' + alt(2, 2), flip };
+  if (base === 'bow') return { n: 'bow' + alt(2, 5), flip };
+  if (base === 'stretch') return { n: 'stretch', flip };
+  if (base === 'shake') return { n: 'shake' + alt(2, 10), flip };
+  if (base === 'bat') return { n: parts[1] === '1' ? 'bat0' : 'bat1', flip };
+  if (base === 'tug') return { n: 'tug' + (parts[1] === '1' ? 1 : 0), flip };
+  if (base === 'nosepush') return { n: 'nosepush' + alt(2, 4), flip };
+  if (base === 'sniff') return { n: 'sniff' + alt(2, 4), flip };
+  if (base === 'look') return { n: 'look' + (parts[1] === '1' ? 1 : 0), flip };
+  return { n: blink ? 'blink' : 'idle' + alt(4, 6), flip };              // standing (and the moves still to come: stiff, sill)
+}
+// where a point of the current frame is in the yard (anchors are measured on the renders: blender/render_variants.py)
+function anchor3(which) {
+  const L = ST3.last, A = ST3.meta && ST3.meta.pk.anchors; if (!L || !A || !A[L.n]) return null;
+  const a = A[L.n][which], spot = ST3.meta.spot;
+  return [P.x + (a[0] - spot[0]) / PX3 * L.s * (L.flip ? -1 : 1), Y(P.d) + (a[1] - spot[1]) / PX3 * L.s - L.lift];
+}
+// a thing the paper drawing holds in his mouth (the rendered frames don't have it, so it is drawn at the mouth)
+const HELD3 = ['card', 'ball', 'twig', 'duck', 'rope'];
+function held3(key) { const a = key.split('|'); return a[0] === 'parker.sit' && HELD3.includes(a[5]) ? a[5] : a[0] === 'parker.lie' && a[3] === 'bone' ? 'bone' : null; }
+function parkerCenter3() { const h = anchor3('head'); return h ? [h[0], (h[1] + Y(P.d) - ST3.last.lift) / 2] : null; }
 function drawParker3(ctx, dr, alpha = 1, scaleMul = 1) {
-  const set = ST3.pkSet, fr = parkerFrame3(dr); if (!set || !fr) return false;
+  const set = ST3.pkSet, fr = parkerFrame3(dr); if (!set || !fr) { ST3.last = null; return !!(set && !fr); }
   const img = set[fr.n] || set.idle0; if (!img) return false;
   const s = depthScale(P.d) * scaleMul, c = ST3.meta.pk.crop, spot = ST3.meta.spot;
   const ax = (spot[0] - c[0]) / PX3 * s, ay = (spot[1] - c[1]) / PX3 * s, w = img.width / PX3 * s, h = img.height / PX3 * s;
+  ST3.last = { n: set[fr.n] ? fr.n : 'idle0', flip: fr.flip, s, lift: dr.lift };
   ctx.save(); ctx.globalAlpha = alpha; ctx.translate(P.x, Y(P.d) - dr.lift);
   if (fr.flip) ctx.scale(-1, 1);
   ctx.drawImage(img, -ax, -ay, w, h); ctx.restore();

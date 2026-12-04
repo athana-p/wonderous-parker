@@ -114,14 +114,30 @@ if 'pk' in PARTS:
         sc.render.use_border = True; sc.render.use_crop_to_border = True
         sc.render.border_min_x, sc.render.border_max_x, sc.render.border_min_y, sc.render.border_max_y = b
         return [math.floor(b[0] * W), H - math.ceil(b[3] * H)]
-    HEAD = {'side': -122, 'q': -150, 'front': -168}
-    sets = [('open', 'smile', [('walk%d' % i, dict(walk=1, phase=i * math.pi / 4, wag=i * math.pi / 2, heading=HEAD['side'])) for i in range(8)]),
-            ('open', 'open', [('idle%d' % i, dict(wag=i * math.pi / 2, heading=HEAD['q'], yaw=-0.25)) for i in range(4)] +
-                             [('sit%d' % i, dict(sit=1, wag=math.pi / 2 + i * math.pi, heading=HEAD['front'], yaw=-0.1)) for i in range(2)]),
-            ('sleep', 'open', [('blink', dict(heading=HEAD['q'], yaw=-0.25))]),
-            ('open', 'open', [('lie%d' % i, dict(lie=1, drop=0.06, pitch=-0.05, wag=math.pi / 2 + i * math.pi, heading=HEAD['q'], yaw=-0.2)) for i in range(2)]),
-            ('sleep', 'smile', [('sleep%d' % i, dict(lie=1, drop=0.24 - 0.02 * i, pitch=0.3, heading=HEAD['q'], yaw=0.25)) for i in range(2)]),
-            ('happy', 'open', [('happy%d' % i, dict(wag=math.pi / 2 + i * math.pi, heading=HEAD['front'], yaw=-0.1, ears=0.25)) for i in range(2)])]
+    HEAD = {'side': -122, 'q': -150, 'front': -168, 'sit': -138, 'toward': -178, 'away': 2, 'play': -120}
+    Q, PI = math.pi / 2, math.pi
+    def cyc(name, n, **kw):          # n frames of a pose; callables get the frame number
+        return [(f'{name}{i}' if n > 1 else name, {k: (v(i) if callable(v) else v) for k, v in kw.items()}) for i in range(n)]
+    walk = lambda h: dict(walk=1, phase=lambda i: i * PI / 4, wag=lambda i: i * Q, heading=h)
+    sets = [('open', 'smile', cyc('walk', 8, **walk(HEAD['side'])) + cyc('walkf', 8, **walk(HEAD['toward'])) + cyc('walkb', 8, **walk(HEAD['away'])) +
+                              cyc('look', 2, heading=HEAD['q'], yaw=lambda i: 0.6 if i == 0 else -0.5, pitch=-0.15) +
+                              cyc('sniff', 2, heading=-128, pitch=lambda i: 0.7 - 0.1 * i, drop=lambda i: 0.05 - 0.02 * i, lean=0.03) +
+                              cyc('bat', 2, heading=-128, paw=lambda i: 1.3 if i == 0 else 0.35, pitch=0.35, lean=-0.03)),
+            ('open', 'open', cyc('idle', 4, wag=lambda i: i * Q, heading=HEAD['q'], yaw=-0.25) + cyc('sit', 2, sit=1, wag=lambda i: Q + i * PI, heading=HEAD['sit']) +
+                             cyc('turn', 1, heading=-176, wag=Q) + cyc('lie', 2, lie=1, drop=0.06, pitch=-0.05, wag=lambda i: Q + i * PI, heading=HEAD['q'], yaw=-0.2) +
+                             cyc('bow', 2, bow=1, pitch=-0.35, wag=lambda i: Q + i * PI, heading=-118)),
+            ('sleep', 'open', cyc('blink', 1, heading=HEAD['q'], yaw=-0.25) + cyc('sitblink', 1, sit=1, heading=HEAD['sit'])),
+            ('happy', 'open', cyc('happy', 2, wag=lambda i: Q + i * PI, heading=HEAD['front'], yaw=-0.1, ears=0.25) +
+                              cyc('sithappy', 2, sit=1, wag=lambda i: Q + i * PI, heading=HEAD['sit'], ears=0.2) +
+                              cyc('belly', 2, lie=0.2, roll=-1.85, legup=lambda i: 1.0 if i == 0 else 0.75, spread=0.6, tilt=0.9, yaw=-0.6, wag=lambda i: Q + i * PI, heading=-140)),
+            ('sleep', 'smile', cyc('sleep', 2, lie=1, drop=lambda i: 0.24 - 0.02 * i, pitch=0.3, heading=HEAD['q'], yaw=0.25) +
+                               cyc('sitcontent', 1, sit=1, tilt=0.12, heading=HEAD['sit']) + cyc('stretch', 1, hindback=1.5, lean=0.08, pitch=-0.25, bow=0.15, heading=-108)),
+            ('sleepy', 'smile', cyc('sitsleepy', 1, sit=1, pitch=0.14, heading=HEAD['sit'])),
+            ('sleepy', 'open', cyc('flat', 2, lie=1, splay=1, drop=lambda i: 0.24 - 0.015 * i, pitch=0.3, heading=HEAD['q'])),
+            ('sleep', 'yawn', cyc('yawn', 1, sit=1, pitch=-0.25, heading=-150)),
+            ('squint', 'open', cyc('shake', 2, twist=lambda i: 0.35 if i == 0 else -0.35, tilt=lambda i: 0.3 if i == 0 else -0.3, ears=0.45, heading=HEAD['front'])),
+            ('squint', 'smile', cyc('tug', 2, lean=lambda i: -0.08 + 0.03 * i, bow=0.45, pitch=0.2, tilt=lambda i: 0.12 if i == 0 else -0.12, heading=-108)),
+            ('happy', 'smile', cyc('nosepush', 2, pitch=lambda i: 0.72 - 0.1 * i, lean=lambda i: 0.06 + 0.03 * i, drop=0.04, wag=lambda i: Q + i * PI, heading=-122))]
     meta['pk'] = {'frames': {}}
     for tod in TODS:
         look(tod); d = os.path.join(OUT, 'pk_' + tod); os.makedirs(d, exist_ok=True)
@@ -132,9 +148,11 @@ if 'pk' in PARTS:
                 if o.name.startswith('pk_'): bpy.data.objects.remove(o, do_unlink=True)
             P = parker.build(face, mouth, tex_dir=TEX)
             for name, kw in frames:
-                if QUICK and name not in ('walk0', 'idle0'): continue
+                if QUICK and name not in ('walk0', 'idle0', 'walkf0', 'belly0'): continue
                 kw = dict(kw); kw['heading'] = math.radians(kw['heading']); parker.pose(P, x=SPOT.x, y=SPOT.y, **kw)
                 render(os.path.join(d, f'pk_{name}.png'), 8 if QUICK else 64); meta['pk']['frames'][name] = 1
+                nose, head = bpy.data.objects['pk_nose'].matrix_world.translation, P['head'].matrix_world.translation
+                meta['pk'].setdefault('anchors', {})[name] = {'mouth': px(nose - Vector((0, 0, 0.07))), 'head': px(head + Vector((0, 0, 0.36)))}
         for o in list(bpy.data.objects):
             if o.name.startswith('pk_'): bpy.data.objects.remove(o, do_unlink=True)
         meta['dandy'] = {'crop': border(SPOT + Vector((-0.3, -0.3, 0)), SPOT + Vector((0.3, 0.3, 0.55)))}

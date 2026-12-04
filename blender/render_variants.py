@@ -75,7 +75,7 @@ def far(o):
 
 meta = json.load(open(os.path.join(OUT, 'meta.json'))) if os.path.exists(os.path.join(OUT, 'meta.json')) else {}
 season = SEASONS[0]                    # one season per run (each builds its own yard)
-M = yard.build_yard(); yard.apply_season(M, season)
+M = yard.build_yard(int(ARGS.get('house', 3))); yard.apply_season(M, season)       # house=0: the yard without one (it's its own layer)
 yard_objs = set(o.name for o in bpy.data.objects)
 bpy.context.view_layer.update()
 sc.render.resolution_x, sc.render.resolution_y = W, H

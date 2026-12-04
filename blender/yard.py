@@ -169,13 +169,15 @@ def cottage(M, at=(-0.85, 0, 0)):
     return H
 
 
-def window(M, H, wx, z0=0.85, w=0.72, h=0.78):
-    y = -0.11
+def window(M, H, wx, z0=0.85, w=0.72, h=0.78, box=True, y=-0.11):
     for (dx, dz, sx, sz) in ((0, -h / 2, w + 0.16, 0.1), (0, h / 2, w + 0.16, 0.1), (-w / 2, 0, 0.1, h), (w / 2, 0, 0.1, h)):
         _rbox('w_frame', M['trim'], (wx + dx, y, z0 + h / 2 + dz), (sx, 0.12, sz), H, bevel=0.03)
     _rbox('w_mullV', M['trim'], (wx, y + 0.01, z0 + h / 2), (0.05, 0.06, h), H, bevel=0.01)
     _rbox('w_mullH', M['trim'], (wx, y + 0.01, z0 + h / 2), (w, 0.06, 0.05), H, bevel=0.01)
     _rbox('w_glass', M['win'], (wx, y + 0.03, z0 + h / 2), (w, 0.02, h), H)
+    if not box:
+        _rbox('w_sillB', M['trim'], (wx, y - 0.05, z0 - 0.06), (w + 0.26, 0.2, 0.07), H, bevel=0.02)
+        snow_cap('w_sill', M['snow'], (wx, y - 0.04, z0 + h + 0.1), (w + 0.2, 0.16, 0.08), H); return
     _rbox('w_box', M['deck'], (wx, y - 0.16, z0 - 0.12), (w + 0.25, 0.26, 0.2), H, bevel=0.03)
     for i in range(7):
         fx = wx - w / 2 + 0.05 + i * (w - 0.1) / 6
@@ -190,6 +192,119 @@ def paw(mat, parent, at, s, face=-1):
     ball('paw_pad', mat, (x, y, z - s * 0.25), s * 0.55, parent, (1.1, 0.4, 0.9))
     for i, (dx, dz) in enumerate(((-0.62, 0.32), (-0.22, 0.62), (0.22, 0.62), (0.62, 0.32))):
         ball('paw_toe', mat, (x + dx * s, y, z + dz * s), s * 0.22, parent, (1, 0.45, 1.15))
+
+
+# ---------------- the two smaller houses (levels 1 and 2), gable end to the front like the paper ones ----------------
+def _gable_top(W, WH, RZ, over, th):
+    """the height of the underside of two roof boards (ridge front to back) above a wall edge W wide: walls are cut to it"""
+    t = (RZ - WH) / (W / 2 + over); a = math.atan(t)
+    return t, a, RZ - th / 2 / math.cos(a) + 0.02
+
+
+def _gable_roof(M, H, name, mat, W, D, WH, RZ, over, th, front=0.25, back=0.2, snow=True):
+    """two roof boards meeting at a ridge that runs front to back; a pillow of snow on each (packed away in spring)"""
+    run = W / 2 + over; L = math.hypot(run, RZ - WH) + 0.06; a = math.atan2(RZ - WH, run); yc = (D + back - front) / 2
+    for sgn in (-1, 1):
+        _rbox(name, mat, (sgn * run / 2, yc, (WH + RZ) / 2), (L, D + front + back, th), H, (0, sgn * a, 0), bevel=min(th * 0.4, 0.05))
+        if snow:
+            snow_cap('hs_roof', M['snow'], (sgn * run / 2 * 0.94, yc - 0.02, (WH + RZ) / 2 + th / 2 + 0.1), (L * 0.95, D + front + back + 0.12, 0.24), H, (0, sgn * a, 0))
+    return a
+
+
+def doghouse(M, at=(-0.6, -0.3, 0)):
+    """level 1: a yellow plank doghouse with a red roof, white trim, a paw sign and an arched way in (a blue cushion inside)"""
+    H = empty('house', at)
+    W, D, WH, RZ, TH = 1.7, 1.6, 1.1, 1.95, 0.11
+    t, a, top = _gable_top(W, WH, RZ, 0.16, TH)
+    wall = felt('dh_plank', '#f1c87d', '#e7b96a', sheen=0.4, sub=0.05, bump=0.2, scale=90)
+    roof = felt('dh_roof', '#e2674f', '#d65a44', sheen=0.5, sub=0.05, bump=0.25, scale=70, var_scale=3)
+    dark = plain('dh_dark', '#3b2a28', 0.95, 0.0)
+    cush = felt('dh_cush', '#8fb8e6', '#7eaadc', sheen=0.8, sub=0.2)
+    zs = top - W / 2 * t
+    shape_prism('h_body', [(-W / 2, 0), (W / 2, 0), (W / 2, zs), (0, top), (-W / 2, zs)], D, M['core'], H, (0, 0, 0.1), bevel=0.02)
+    _rbox('h_base', M['deck'], (0, D / 2 - 0.05, 0.06), (W + 0.3, D + 0.25, 0.12), H, bevel=0.03)
+    # planks across the front, following the gable; the side gets plain long planks
+    z = 0.16
+    while z < top - 0.12:
+        half = W / 2 if z + 0.1 < zs else max(0.05, (top - z - 0.1) / t)
+        _rbox('h_plank', wall, (0, -0.03, z + 0.07), (2 * half - 0.04, 0.05, 0.13), H, (-0.08, 0, 0), bevel=0.02)
+        z += 0.14
+    for k in range(int((WH - 0.06) / 0.14)):
+        _rbox('h_plankS', wall, (W / 2 + 0.03, D / 2, 0.23 + k * 0.14), (0.05, D, 0.13), H, (0, 0.08, 0), bevel=0.02)
+    for x in (-W / 2, W / 2):
+        _rbox('h_corner', M['trim'], (x, -0.05, (WH + 0.12) / 2 + 0.05), (0.12, 0.12, WH + 0.02), H, bevel=0.03)
+    # white boards along the gable edges, just under the roof
+    for sgn in (-1, 1):
+        L = math.hypot(W / 2 + 0.06, (W / 2 + 0.06) * t)
+        _rbox('h_barge', M['trim'], (sgn * (W / 4 + 0.03), -0.1, (zs + top) / 2 - 0.04), (L, 0.07, 0.11), H, (0, sgn * a, 0), bevel=0.025)
+    _gable_roof(M, H, 'h_roof', roof, W, D, WH + 0.1, RZ + 0.1, 0.16, TH, front=0.3)
+    # the way in: dark inside, a white arch around it, the blue cushion at the bottom
+    ow, oh = 0.78, 0.62
+    shape_prism('h_archF', arch(ow + 0.18, oh), 0.06, M['trim'], H, (0, -0.1, 0.16), bevel=0.025)
+    shape_prism('h_in', arch(ow, oh), 0.05, dark, H, (0, -0.12, 0.16))
+    _rbox('h_cush', cush, (0, -0.2, 0.22), (ow - 0.1, 0.22, 0.1), H, bevel=0.05, subd=1)
+    _rbox('h_sill', M['trim'], (0, -0.17, 0.14), (ow + 0.2, 0.16, 0.05), H, bevel=0.02)
+    _rbox('h_sign', M['deck'], (0, -0.08, zs + 0.18), (0.34, 0.05, 0.24), H, bevel=0.025)
+    paw(M['clay'], H, (0, -0.12, zs + 0.18), 0.06)
+    for x in (-0.55, 0.6):
+        ball('drift', M['snow'], (x, -0.22, 0.02), 0.24, H, (1.4, 0.7, 0.45))
+    H.scale = (1.3, 1.3, 1.3)              # big enough for him to curl up inside
+    return H
+
+
+def cabin(M, at=(-0.7, 0, 0)):
+    """level 2: a log cabin with a blue roof, a stone chimney, an arched door with a round window, a window, a paw sign"""
+    H = empty('house', at)
+    W, D, WH, RZ, TH = 3.0, 2.6, 1.9, 3.05, 0.13
+    t, a, top = _gable_top(W, WH, RZ, 0.25, TH)
+    log = felt('cb_log', '#cf9358', '#bf8147', sheen=0.45, sub=0.05, bump=0.3, scale=80, var_scale=2)
+    end = felt('cb_end', '#efc287', '#e6b276', sheen=0.4, sub=0.05, bump=0.2, scale=60)
+    ring = felt('cb_ring', '#c98d55', sheen=0.3)
+    roof = felt('cb_roof', '#5877b4', '#4b69a6', sheen=0.55, sub=0.05, bump=0.25, scale=70, var_scale=3)
+    zs = top - W / 2 * t
+    shape_prism('h_body', [(-W / 2, 0), (W / 2, 0), (W / 2, zs), (0, top), (-W / 2, zs)], D, M['core'], H, (0, 0, 0.18), bevel=0.02)
+    _rbox('h_base', M['stone'], (0, D / 2, 0.1), (W + 0.2, D + 0.2, 0.2), H, bevel=0.05)
+    # logs: across the front (shorter and shorter up the gable), along the side, with round ends poking out at the corners
+    r = 0.11; z = 0.2 + r; k = 0
+    while z < top - 0.08:
+        half = W / 2 if z < zs else (top - z) / t
+        if half > 0.1:
+            prim('cyl', 'h_log', log, (0, -0.02, z), (r, r, half + (0.16 if z < zs else 0.02)), (0, math.pi / 2, 0), H, vertices=20)
+        if z < zs:
+            prim('cyl', 'h_logS', log, (W / 2 + 0.02, D / 2, z), (r, r, D / 2), (math.pi / 2, 0, 0), H, vertices=20)
+            for x in (-W / 2 - 0.02, W / 2 + 0.02):
+                prim('cyl', 'h_end', end, (x, -0.16, z), (r * 0.98, r * 0.98, 0.012), (math.pi / 2, 0, 0), H, vertices=20)
+                prim('torus', 'h_ring', ring, (x, -0.172, z), (1, 1, 1), (math.pi / 2, 0, 0), H, major_radius=r * 0.5, minor_radius=0.008)
+        z += 2 * r * 0.93; k += 1
+    _gable_roof(M, H, 'h_roof', roof, W, D, WH + 0.1, RZ + 0.1, 0.25, TH, front=0.35)
+    for sgn in (-1, 1):
+        L = math.hypot(W / 2 + 0.12, (W / 2 + 0.12) * t)
+        _rbox('h_barge', M['trim'], (sgn * (W / 4 + 0.06), -0.2, (zs + top) / 2 + 0.02), (L, 0.08, 0.13), H, (0, sgn * a, 0), bevel=0.03)
+    # chimney at the back on the right
+    _rbox('h_chim', M['stone'], (0.85, D * 0.72, RZ - 0.1), (0.42, 0.42, 1.2), H, bevel=0.04)
+    for k2 in range(5):
+        _rbox('h_chimB', felt('cb_chimS', '#c9c0b5', sheen=0.3), (0.85, D * 0.72 - 0.215, RZ - 0.55 + k2 * 0.24), (0.43, 0.02, 0.025), H, bevel=0.005)
+    snow_cap('hs_chim', M['snow'], (0.85, D * 0.72, RZ + 0.55), (0.56, 0.56, 0.2), H)
+    # door: arched, plank wood, round glowing window, gold knob; a white frame and a stone step
+    dx, dw, dh = -0.55, 0.78, 0.98
+    shape_prism('d_frame', arch(dw + 0.2, dh), 0.1, M['trim'], H, (dx, -0.18, 0.2), bevel=0.03)
+    shape_prism('d_door', arch(dw, dh), 0.06, wood('cb_door', '#9a5a3c', '#7d4630', scale=9, axis='Z'), H, (dx, -0.22, 0.2), bevel=0.02)
+    prim('torus', 'd_ring', M['trim'], (dx, -0.24, 0.2 + dh + 0.04), (1, 1, 1), (math.pi / 2, 0, 0), H, major_radius=0.12, minor_radius=0.025)
+    prim('cyl', 'd_glass', M['win'], (dx, -0.23, 0.2 + dh + 0.04), (0.11, 0.11, 0.02), (math.pi / 2, 0, 0), H, vertices=24)
+    ball('d_knob', M['gold'], (dx + dw / 2 - 0.11, -0.27, 0.8), 0.035, H)
+    _rbox('d_step', M['stone'], (dx, -0.45, 0.06), (dw + 0.35, 0.4, 0.12), H, bevel=0.05)
+    window(M, H, 0.62, z0=0.85, w=0.66, h=0.62, box=False, y=-0.2)
+    _rbox('h_sign', M['deck'], (0, -0.16, zs + 0.32), (0.4, 0.05, 0.28), H, bevel=0.03)
+    paw(M['clay'], H, (0, -0.2, zs + 0.32), 0.07)
+    for wx in (0.62, dx):
+        li = bpy.data.lights.new('inside', 'POINT'); li.energy = 120; li.color = lin('#ffc47a')[:3]; li.shadow_soft_size = 0.4
+        lo = bpy.data.objects.new('inside', li); link(lo); setp(lo, H); lo.location = (wx, 0.6, 1.1)
+    for x in (-1.25, 0.1, 1.2):
+        ball('drift', M['snow'], (x, -0.3, 0.02), 0.3, H, (1.5, 0.7, 0.45))
+    return H
+
+
+HOUSE_BUILD = {1: doghouse, 2: cabin, 3: lambda M: cottage(M)}
 
 
 # ---------------- the rest of the yard ----------------
@@ -292,9 +407,10 @@ def ground(M):
     return g
 
 
-def build_yard():
+def build_yard(level=3):
     M = mats()
-    cottage(M); mailbox(M); fence(M); props(M); ground(M)
+    if level: HOUSE_BUILD[level](M)
+    mailbox(M); fence(M); props(M); ground(M)
     bush(M, (3.4, 3.0, 0), 1.1); bush(M, (-4.3, 2.4, 0), 1.2); bush(M, (1.6, 3.3, 0), 0.9); bush(M, (4.4, -0.2, 0), 0.9)
     # the yard goes on to both sides now (the view pans): a snowman and a lamp on the left, a sled and more trees on the right
     lamp_post(M, (-5.6, -0.4, 0)); sled(M, (4.3, -2.7, 0))           # (the snowman is the game's own: Parker builds it on snowy days)
@@ -377,7 +493,7 @@ def sled(M, at):
 
 
 # ---------------- seasons ----------------
-SNOWY = ('h_snowF', 'h_lip', 'h_snowRidge', 'h_chimS', 'g_snow', 'w_sill', 'mb_snow', 'f_cap', 'pn_s', 'pn_top', 'b_snow', 'lp_snow', 'pot_s',
+SNOWY = ('hs_', 'h_snowF', 'h_lip', 'h_snowRidge', 'h_chimS', 'g_snow', 'w_sill', 'mb_snow', 'f_cap', 'pn_s', 'pn_top', 'b_snow', 'lp_snow', 'pot_s',
          'drift', 'mound', 'pr_pad', 'pr_toe', 'sm_', 'sl_')
 
 
@@ -397,7 +513,7 @@ def apply_season(M, season):
     src.data.materials.append(tuft_mat); src.location = (0, 0, -50)
     for i in range(170):
         x, y = R.uniform(-8.5, 8.5), R.uniform(-10.5, 3.2)
-        if -3.4 < x < 1.9 and -1.6 < y < 3.2: continue            # not on the house / porch
+        if -1.5 < x < 0.3 and -0.4 < y < 1.4: continue            # not under the smallest house (the bigger ones cover their own)
         for k in range(3):
             t = bpy.data.objects.new('tuft', src.data); link(t)
             t.location = (x + R.uniform(-0.05, 0.05), y + R.uniform(-0.05, 0.05), 0.06); t.rotation_euler = (R.uniform(-0.35, 0.35), R.uniform(-0.35, 0.35), 0)

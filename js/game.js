@@ -682,21 +682,23 @@ cv.addEventListener('pointerdown', e => {
   if (snowmanTap(x, y)) return;
   if (P.present && onParker(x, y)) { press = { id: e.pointerId, t0: TT, x, y, dist: 0, rub: false }; try { cv.setPointerCapture(e.pointerId); } catch (err) { } return; }
   if (tapVisitor(x, y)) return;
-  const mb = Y(MAILBOX.d);
-  if (x > MAILBOX.x - 42 && x < MAILBOX.x + 42 && y > mb - 136 && y < mb - 70) return openPanel('mail');
-  const hb = Y(HOUSE.d), ht = houseAt().tap;
-  if (!HOUSEFX.on && x > ht[0] && x < ht[1] && y > hb - ht[2] && y < hb + ht[3]) return houseLevel() > 1 ? enterRoom() : openPanel('shelf');   // the cabin and the big house: go in
+  const mb = Y(MAILBOX.d), hb = Y(HOUSE.d), ht = houseAt().tap;      // the mailbox and the house open when you let go, so a drag that starts on them moves the view instead
+  let tap = null;
+  if (x > MAILBOX.x - 42 && x < MAILBOX.x + 42 && y > mb - 136 && y < mb - 70) tap = () => openPanel('mail');
+  else if (!HOUSEFX.on && x > ht[0] && x < ht[1] && y > hb - ht[2] && y < hb + ht[3]) tap = () => houseLevel() > 1 ? enterRoom() : openPanel('shelf');   // the cabin and the big house: go in
+  pan3Start(e, tap);
 });
 cv.addEventListener('pointermove', e => {
   if (ROOMV.on && roomMove(e, ...toScene(e))) return;
   if (FETCH.drag && e.pointerId === FETCH.drag.id) { const [x, y] = toScene(e); return ballFollow(x, y); }
   if (TUG.on && e.pointerId === TUG.id) { const [x, y] = toScene(e); TUG.ax = x; TUG.ay = y; return; }
   if (KITE.drag && e.pointerId === KITE.drag.id) { const [x, y] = toScene(e); return kiteMove(x, y); }
+  if (pan3Move(e)) return;
   if (!press || e.pointerId !== press.id) return;
   const [x, y] = toScene(e); press.dist += Math.hypot(x - press.x, y - press.y); press.x = x; press.y = y;
 });
-cv.addEventListener('pointerup', e => { if (ROOMV.on && roomUp(e, ...toScene(e))) return; if (FETCH.drag && e.pointerId === FETCH.drag.id) return ballThrow(); if (TUG.on && e.pointerId === TUG.id) return ropeRelease(); if (KITE.drag && e.pointerId === KITE.drag.id) return kiteUp(); if (!press || e.pointerId !== press.id) return; press.rub ? endBelly() : tapParker(); press = null; });
-cv.addEventListener('pointercancel', () => { ROOMV.drag = null; if (DECO.held) { const H = DECO.held; DECO.held = null; H.fromTray ? decorRemove(H.rec) : Object.assign(H.rec, H.from); } DECO.press = null; if (FETCH.drag) { FETCH.drag = null; } KITE.drag = null; if (TUG.on) ropeRelease(); if (press && press.rub) endBelly(); press = null; });
+cv.addEventListener('pointerup', e => { if (ROOMV.on && roomUp(e, ...toScene(e))) return; if (FETCH.drag && e.pointerId === FETCH.drag.id) return ballThrow(); if (TUG.on && e.pointerId === TUG.id) return ropeRelease(); if (KITE.drag && e.pointerId === KITE.drag.id) return kiteUp(); if (pan3End(e)) return; if (!press || e.pointerId !== press.id) return; press.rub ? endBelly() : tapParker(); press = null; });
+cv.addEventListener('pointercancel', () => { pan3End(null, true); ROOMV.drag = null; if (DECO.held) { const H = DECO.held; DECO.held = null; H.fromTray ? decorRemove(H.rec) : Object.assign(H.rec, H.from); } DECO.press = null; if (FETCH.drag) { FETCH.drag = null; } KITE.drag = null; if (TUG.on) ropeRelease(); if (press && press.rub) endBelly(); press = null; });
 function checkRub() {
   if (!press || press.rub || /sleep|nap|stir|packup|departLook|arrive|gift|inhouse|goin/.test(P.mode) || P.pack) return;
   if (TT - press.t0 > HABITS.bellyRub.hold || press.dist > HABITS.bellyRub.rubDistance) {

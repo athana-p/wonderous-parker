@@ -9,7 +9,8 @@
 
 const IMG3D = 'img3d/';
 const ST3 = { meta: null, img: {}, pk: {}, cur: null, old: null, fadeT0: 0, skyTop: '#a9b8e0', ready: false };
-const CAM3 = { x: 0, goal: 0, min: -200, max: 200, PAR: 0.55 };
+const CAM3 = { x: 0, goal: 0, min: -200, max: 200, PAR: 0.55, pan: null, holdUntil: 0, back: null };
+const PAN3 = { slop: 8, hold: 3 };          // a finger moved this many px is a drag, not a tap; after a drag the view waits this many seconds, then slides back to him
 let PX3 = 1.95;                     // picture px per scene unit (the picture's 780 px of one screen = 400 units); set from meta
 
 // ---------- the camera of the renders: ground point <-> place on the picture ----------
@@ -55,11 +56,28 @@ function skyTopOf(img) {            // the colour at the very top of the sky, to
 // ---------- the camera follows Parker when he nears an edge of the view ----------
 function stage3dCamera(dt) {
   track3(dt);
+  if (CAM3.pan && CAM3.pan.moved) return;                                    // your finger has the view
   if (!P.present || ROOMV.on) { CAM3.x += (CAM3.goal - CAM3.x) * (1 - Math.exp(-3 * dt)); return; }
-  const sx = P.x - CAM3.x, edge = 110;
+  if (TT < CAM3.holdUntil) return;                                            // just let go: stay a moment
+  if (CAM3.back != null) { CAM3.goal = CAM3.back; CAM3.back = null; }        // then back to the view from before the drag
+  const sx = P.x - CAM3.goal, edge = 110;                                     // (where the view is heading, so a slide back isn't cut short)
   if (sx < edge) CAM3.goal = P.x - edge; else if (sx > SCENE_W - edge) CAM3.goal = P.x - (SCENE_W - edge);
   CAM3.goal = clamp(CAM3.goal, CAM3.min, CAM3.max);
-  CAM3.x += (CAM3.goal - CAM3.x) * (1 - Math.exp(-3.5 * dt));
+  CAM3.x += (CAM3.goal - CAM3.x) * (1 - Math.exp(-(TT < CAM3.holdUntil + 3 ? 1.8 : 3.5) * dt));   // after a drag: a gentle slide back to him
+}
+// dragging the view with a finger (from a press that didn't land on anything else); `tap` runs instead if it never moved
+function pan3Start(e, tap) { CAM3.pan = { id: e.pointerId, cx: e.clientX, cam0: CAM3.x, moved: false, tap }; try { cv.setPointerCapture(e.pointerId); } catch (err) { } }
+function pan3Move(e) {
+  const pn = CAM3.pan; if (!pn || e.pointerId !== pn.id) return false;
+  const dx = e.clientX - pn.cx; if (!pn.moved && Math.abs(dx) < PAN3.slop) return true;
+  pn.moved = true; CAM3.x = CAM3.goal = clamp(pn.cam0 - dx / cv.getBoundingClientRect().width * SCENE_W, CAM3.min, CAM3.max);
+  return true;
+}
+function pan3End(e, cancel) {
+  const pn = CAM3.pan; if (!pn || (e && e.pointerId !== pn.id)) return false;
+  CAM3.pan = null;
+  if (pn.moved) { CAM3.holdUntil = TT + PAN3.hold; CAM3.back = pn.cam0; } else if (!cancel && pn.tap) pn.tap();
+  return true;
 }
 
 // ---------- drawing the yard ----------

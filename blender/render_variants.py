@@ -102,6 +102,8 @@ if 'pk' in PARTS:
     # Parker, lit for each time of day: the yard out of sight but still lighting him; a small patch catches his shadow
     for o in bpy.data.objects:
         if o.name in yard_objs and o.type == 'MESH': o.visible_camera = False; o.visible_shadow = False
+        # anything small lying near his spot (the paw-print trail) would still darken the shadow catcher: take it out completely
+        if o.name in yard_objs and o.type == 'MESH' and not o.name.startswith('ground') and (o.matrix_world.translation.xy - SPOT.xy).length < 2.0: o.hide_render = True
     c = prim('cyl', 'catcher', None, (SPOT.x, SPOT.y, 0.001), (1.6, 1.6, 0.001), vertices=48); c.is_shadow_catcher = True
     sc.render.film_transparent = True; bpy.context.view_layer.update()
     def border(lo, hi):

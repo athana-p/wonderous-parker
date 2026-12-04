@@ -131,7 +131,9 @@ def cottage(M, at=(-0.85, 0, 0)):
         run2 = gw / 2 + 0.15; L2 = math.hypot(run2, gr - ge); a2 = math.atan2(gr - ge, run2)
         _rbox('g_roof', M['shingle'], (gx + sgn * run2 / 2, -gd / 2 + 0.05, (ge + gr) / 2 + 0.07), (L2, gd + 0.25, 0.1), H, (0, sgn * a2, 0), bevel=0.03)
         snow_cap('g_snow', M['snow'], (gx + sgn * run2 / 2 * 0.92, -gd / 2 + 0.03, (ge + gr) / 2 + 0.24), (L2 * 0.95, gd + 0.38, 0.26), H, (0, sgn * a2, 0))
-    shape_prism('g_face', [(-gw / 2, ge), (gw / 2, ge), (0, gr)], 0.1, M['trim'], H, (gx, -gd - 0.05, 0), bevel=0.02)
+    # the white face follows the underside of the two roof boards (same slope, tucked a little into them) so there is no gap
+    t2 = (gr - ge) / (gw / 2 + 0.15); top = gr + 0.07 - 0.05 / math.cos(math.atan(t2)) + 0.02; zs = top - gw / 2 * t2
+    shape_prism('g_face', [(-gw / 2, ge), (gw / 2, ge), (gw / 2, zs), (0, top), (-gw / 2, zs)], 0.1, M['trim'], H, (gx, -gd - 0.05, 0), bevel=0.02)
     _rbox('g_sign', M['deck'], (gx, -gd - 0.08, ge + 0.3), (0.42, 0.06, 0.3), H, bevel=0.03)
     paw(M['gold'], H, (gx, -gd - 0.12, ge + 0.3), 0.075)
     for sx in (-1, 1):

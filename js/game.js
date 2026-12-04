@@ -647,7 +647,7 @@ function drawScene() {
         ART.draw('live.shadow.ball', ctx, t.x + 2, Y(t.d) + 1, 13 * s * (0.5 + 0.5 * hk) * 1.3, 4 * s * (0.5 + 0.5 * hk) * 1.3, hk);
         const fr = Math.floor((((BALL.rot % TAU) + TAU) % TAU) / (TAU / 8)) % 8;           // the rendered ball, turned as it rolls
         if (!drawProp3(ctx, 'ball' + fr, t.x, t.d, { lift: BALL.z, k: TOY3_K.ball })) drawSprite(sprite(`item.ball|${k}`), t.x, Y(t.d) - 11 * s - BALL.z, { scale: s, rot: BALL.rot, shA: BALL.z > 2 ? 0 : 0.22 });
-      } else if (!drawProp3(ctx, it.toy, t.x, t.d, { k: TOY3_K[it.toy] || 0.8 })) drawSprite(sprite(`item.${it.toy}|${k}`), t.x, Y(t.d) - 11 * s, { scale: s, rot: it.toy === 'yarn' ? YARN.rot : it.toy === 'temari' ? TEMARI.rot : 0 });
+      } else if (!drawProp3(ctx, toyPic3(it.toy), t.x, t.d, { k: TOY3_K[it.toy] || 0.8 })) drawSprite(sprite(`item.${it.toy}|${k}`), t.x, Y(t.d) - 11 * s, { scale: s, rot: it.toy === 'yarn' ? YARN.rot : it.toy === 'temari' ? TEMARI.rot : 0 });
     } else if (it.f) {
       const f = it.f, s = depthScale(f.d), grow = smooth(clamp((now - f.born) / 1200)), sw = 0.035 * Math.sin(TT * 1.1 + f.id * 1.7);
       if (grow > 0 && !drawDandy3(ctx, f, grow, sw)) drawSprite(sprite(`prop.dandelion|${f.kind}`), f.x, Y(f.d), { scale: s * lerp(0.2, 1, grow), alpha: Math.min(1, grow * 3), rot: sw });
@@ -975,8 +975,17 @@ function updateYarn(dt) {
   } else { YARN.vx = YARN.vd = 0; }
   if (YARN.rewind && TT > YARN.rewind && YARN.trail.length) { YARN.trail.splice(0, Math.max(1, Math.floor(YARN.trail.length * 2 * dt))); }   // the thread winds back up
 }
+// which rendered picture a toy on the snow uses: the kite lying down, the yarn and the temari turned as they roll
+// (the yarn with its own loose end until it has been rolled and left a thread)
+function toyPic3(id) {
+  if (id === 'kite') return 'kiteground';
+  if (id === 'yarn') return YARN.trail.length ? 'yarn' + rollFrame3(YARN.rot) : 'yarn';
+  if (id === 'temari') return 'temari' + rollFrame3(TEMARI.rot);
+  return id;
+}
 function drawYarnThread() {
   const T = YARN.trail, t = S.toyPos.yarn; if (T.length < 1 || !t) return;
+  if (ST3.ready) return drawYarnThread3(ctx, [...T.map(([x, d], i) => [x, Y(d) - 1 + Math.sin(i * 1.3) * 1.2]), [t.x, Y(t.d) - 2]]);
   ART.draw('live.yarnThread', ctx, [...T.map(([x, d], i) => [x, Y(d) - 1 + Math.sin(i * 1.3) * 1.2]), [t.x, Y(t.d) - 2]]);
 }
 // temari: he nudges it along with his nose, round the yard
@@ -990,7 +999,7 @@ function temariUpdate(dt) {
   const [tx, td] = P.data.to, dx = tx - P.x, dd = td - P.d, L = Math.hypot(dx, dd), step = Math.min(L, 38 * dt);
   if (Math.abs(dx) > 6 && Math.sign(dx) !== P.face) { P.face = Math.sign(dx); }
   if (L > 0.01) { P.x += dx / L * step; P.d += dd / L * step; }
-  const nx = P.x + 58 * P.face * s, nd = P.d; TEMARI.rot += (nx - t.x) / 9; t.x = clamp(nx, YX0, YX1); t.d = clamp(nd, 96, 226);
+  const nx = P.x + 58 * P.face * s, nd = P.d; TEMARI.rot += (nx - t.x) / 9; t.x = clamp(nx, YX0, YX1); t.d = clamp(nd, YD0, YD1);
   if (TT > P.data.bell) { P.data.bell = TT + rand([2, 3.5]); SFX.jingle(); }     // the bell inside jingles as it rolls
   if (WX.look === 'snow' && (P.walked = (P.walked || 0) + step) > HABITS.printEvery) leavePrint();
 }
@@ -1042,7 +1051,8 @@ function kiteLaunch() {
   if (!toyWeatherOk('kite')) { showToast('ui.toy.wait.wind', 2200); return; }
   if (KITE.on) return;
   const t = S.toyPos.kite, s = depthScale(t.d), [top, low] = kiteSky();
-  Object.assign(KITE, { on: true, x: t.x, y: Y(t.d) - 14 * s, tx: clamp(t.x - 60, 60, 340), ty: lerp(top, low, 0.35), vx: 0, vy: 0, rot: 0, landing: false, idleAt: TT, drag: null, flapAt: TT + 1 });
+  // up from where it lies on the snow into the middle of your view
+  Object.assign(KITE, { on: true, x: t.x, y: Y(t.d) - 14 * s, tx: CAM3.x + SCENE_W / 2, ty: lerp(top, low, 0.35), vx: 0, vy: 0, rot: 0, landing: false, idleAt: TT, drag: null, flapAt: TT + 1 });
   KITE.tail = [...Array(7)].map((_, i) => [KITE.x, KITE.y + 6 * i]);
   SFX.flutter();
   if (P.present && !P.pack && !/packup|departLook|arrive|gift/.test(P.mode)) wakeThen(() => setMode('kitechase', null, { hopAt: TT + 1.2 }));

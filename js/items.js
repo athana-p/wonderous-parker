@@ -104,4 +104,4 @@ const PALS = {
 // where each dish would like to go (moved if busy). The 3D yard is two screens wide: spread out, each where its visitor
 // comes in: the sparrow's seeds by the bushes on the left, the squirrel's nuts under the trees on the right, the cat's fish
 // in front of the mailbox (user, 2026-12-04: the dishes were crowded into the middle)
-const DISH_SPOTS = { sparrow: [-95, 248], squirrel: [500, 238], cat: [300, 226] };
+const DISH_SPOTS = { sparrow: [-100, 258], squirrel: [500, 238], cat: [300, 226] };

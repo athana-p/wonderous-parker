@@ -80,18 +80,23 @@ def toy_rope(at, heading=0.0):
     return G
 
 
-def toy_kite(at):
-    """a diamond kite facing us: cream / yellow / red / yellow quarters, a paw in the middle, a tail with bows (it flies: the game turns it)"""
-    G = group('kite', at)
+def toy_kite(at, lying=False):
+    """a diamond kite facing us: cream / yellow / red / yellow quarters, a tail with bows (it flies: the game turns it).
+    lying: put down flat on the snow, tilted a little toward us, its tail trailing on the ground"""
+    G0 = group('kite', at)
+    G = empty('pp_kiteL', (0, 0.0, -0.8), empty('pp_kiteT', (0, 0.1, 0.2), G0, (-math.pi / 2 + 0.45, 0, 0.3)), (0, 0, 0)) if lying else G0
     q = [mat('kC', felt, '#f6ead2', sheen=0.4), mat('kY', felt, '#f0bf4a', sheen=0.4), mat('kR', felt, '#e0614e', sheen=0.4), mat('kY', felt, '#f0bf4a', sheen=0.4)]
     T, B, L, Rr = (0, 0.42), (0, -0.42), (-0.28, 0.08), (0.28, 0.08)
     for i, tri in enumerate(((T, Rr, (0, 0.08)), (Rr, B, (0, 0.08)), (B, L, (0, 0.08)), (L, T, (0, 0.08)))):
         shape_prism('pp_kite', list(tri), 0.012, q[i], G, (0, 0, 0.8), (0, 0, 0))
-    for p, r in ((T, B), (L, Rr)): tube('pp_kSpar', [(p[0], -0.012, 0.8 + p[1]), (r[0], -0.012, 0.8 + r[1])], 0.007, mat('kW', wood, '#b9875c', '#956a45'), G)
-    pts = [(0.03 * math.sin(i * 1.3), -0.01, 0.38 - i * 0.07) for i in range(7)]
-    tube('pp_kTail', pts, 0.005, mat('kS', plain, '#8a6d5a', 0.8), G)
-    for i in (2, 4, 6): ball('pp_kBow', mat('kB', felt, '#7fa6dd', sheen=0.6), pts[i], 0.028, G, (1.5, 0.5, 0.8))
-    return G
+    for p, r in ((T, B), (L, Rr)): tube('pp_kSpar', [(p[0], 0.02, 0.8 + p[1]), (r[0], 0.02, 0.8 + r[1])], 0.007, mat('kW', wood, '#b9875c', '#956a45'), G)
+    if lying:                      # the tail lies on the snow beside it, from its lower point off to the right
+        T, pts = G0, [(0.11 + 0.08 * i, -0.27 - 0.03 * math.sin(i * 1.2), 0.016) for i in range(7)]
+    else:
+        T, pts = G, [(0.03 * math.sin(i * 1.3), -0.01, 0.38 - i * 0.07) for i in range(7)]
+    tube('pp_kTail', pts, 0.005, mat('kS', plain, '#8a6d5a', 0.8), T)
+    for i in (2, 4, 6): ball('pp_kBow', mat('kB', felt, '#7fa6dd', sheen=0.6), pts[i], 0.028, T, (1.5, 0.5, 0.8) if not lying else (1.5, 0.8, 0.4))
+    return G0
 
 
 def toy_sprinkler(at):
@@ -104,19 +109,22 @@ def toy_sprinkler(at):
     return G
 
 
-def toy_yarn(at):
-    """the cat's red yarn ball: wound strands over a soft core, a loose end"""
+def toy_yarn(at, spin=0.0, tail=True):
+    """the cat's red yarn ball: wound strands over a soft core, a loose end (rolling: turned by `spin`, no end: the game
+    draws the thread it leaves behind)"""
     G = group('yarn', at); r = 0.13; m = mat('yarn', felt, '#d8474f', '#c43a43', sheen=0.8, bump=0.4, scale=120)
-    ball('pp_yarnCore', m, (0, 0, r), r, G)
+    S = empty('pp_yarnS', (0, 0, r), G, (0, spin, 0)); rr = random.Random(5)
+    ball('pp_yarnCore', m, (0, 0, 0), r, S)
     for i in range(9):
-        prim('torus', 'pp_yarnW', m, (0, 0, r), (1, 1, 1), (R.uniform(0, 3.1), R.uniform(0, 3.1), 0), G, major_radius=r * 0.99, minor_radius=0.011, major_segments=40, minor_segments=8)
-    tube('pp_yarnEnd', [(r * 0.8, -0.02, 0.05), (r + 0.1, -0.06, 0.012), (r + 0.22, 0.03, 0.012), (r + 0.3, -0.05, 0.012)], 0.01, m, G)
+        prim('torus', 'pp_yarnW', m, (0, 0, 0), (1, 1, 1), (rr.uniform(0, 3.1), rr.uniform(0, 3.1), 0), S, major_radius=r * 0.99, minor_radius=0.011, major_segments=40, minor_segments=8)
+    if tail: tube('pp_yarnEnd', [(r * 0.8, -0.02, 0.05), (r + 0.1, -0.06, 0.012), (r + 0.22, 0.03, 0.012), (r + 0.3, -0.05, 0.012)], 0.01, m, G)
     return G
 
 
-def toy_temari(at):
-    """Kinako's temari: a cream ball wound with bands of red, teal, gold and blue, a little bell tassel"""
-    G = group('temari', at); r = 0.13
+def toy_temari(at, spin=0.0):
+    """Kinako's temari: a cream ball wound with bands of red, teal, gold and blue, a little bell tassel (turned by `spin` as it rolls)"""
+    G0 = group('temari', at); r = 0.13
+    G = empty('pp_tmS', (0, 0, r), G0, (0, spin, 0)); G = empty('pp_tmO', (0, 0, -r), G)
     ball('pp_tmCore', mat('tmC', felt, '#f5ecd9', sheen=0.6, scale=150), (0, 0, r), r, G)
     cols = ['#d6534f', '#3c9c97', '#e8b544', '#4b6db2', '#d6534f', '#3c9c97']
     for i, c in enumerate(cols):
@@ -124,7 +132,7 @@ def toy_temari(at):
         prim('torus', 'pp_tmBand', mat('tm' + str(i % 4), felt, c, sheen=0.7, scale=150), (0, 0, r), (1, 1, 1), (math.pi / 2, 0, a), G, major_radius=r * 1.005, minor_radius=0.014, major_segments=48, minor_segments=8)
     prim('torus', 'pp_tmBelt', mat('tm2', felt, '#e8b544', sheen=0.7), (0, 0, r), (1, 1, 1), (0, 0, 0), G, major_radius=r * 1.01, minor_radius=0.016, major_segments=48, minor_segments=8)
     ball('pp_tmBell', mat('gold', glossy, '#d9a64e', rough=0.25, coat=0.3), (0.0, -r * 0.9, r * 1.75), 0.03, G)
-    return G
+    return G0
 
 
 # ---------------- in the yard ----------------
@@ -320,6 +328,9 @@ def size_of(name):
 def _catalog():
     C = {}
     for i in range(8): C[f'ball{i}'] = (lambda at, i=i: toy_ball(at, i * math.pi / 4), 0.3, 0.4)
+    for i in range(8):        # rolling: the yarn (without its loose end) and the temari, turned like the ball
+        C[f'yarn{i}'] = (lambda at, i=i: toy_yarn(at, i * math.pi / 4, tail=False), 0.3, 0.35); C[f'temari{i}'] = (lambda at, i=i: toy_temari(at, i * math.pi / 4), 0.25, 0.4)
+    C['kiteground'] = (lambda at: toy_kite(at, lying=True), 0.75, 0.35)
     C.update(duck=(lambda at: toy_duck(at, math.radians(-20)), 0.3, 0.45), bone=(lambda at: toy_bone(at, math.radians(-12)), 0.32, 0.2),
              bubbles=(toy_bubbles, 0.35, 0.65), rope=(lambda at: toy_rope(at, math.radians(-8)), 0.42, 0.2), kite=(toy_kite, 0.4, 1.3),
              sprinkler=(toy_sprinkler, 0.45, 0.35), yarn=(toy_yarn, 0.5, 0.35), temari=(toy_temari, 0.25, 0.4),

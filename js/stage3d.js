@@ -32,7 +32,7 @@ async function stage3dInit() {
   ST3.meta = await (await fetch(IMG3D + 'meta.json', { cache: 'no-cache' })).json();       // (never an old copy: it says which pictures exist)
   PX3 = ST3.meta.size[0] / 2 / SCENE_W;
   const spot = ST3.meta.spot; SPOT_D_SCENE = (ST3.meta.size[1] - spot[1]) / PX3; SPOT_D3 = depth3(SPOT_D_SCENE);
-  layoutHouses3();
+  layoutHouses3(); placeFixedToys3();
   ST3.ready = true; stage3dLook();
 }
 const lookName3 = () => `${WX && (WX.look === 'snow' || WX.season === 'winter') ? 'winter' : 'spring'}_${TOD || 'day'}`;
@@ -415,6 +415,24 @@ function drawHouseBuild3(ctx) {
   for (const lv of [1, 2, 3]) Object.assign(HOUSES[lv], H3);
   HOUSE.d = 305; MAILBOX.x = 345; MAILBOX.d = 289; LAMP.x = -137; LAMP.d = 300;
 })();
+// where the toys go when you get them, on the wide yard; the three that stay put once set down (bubble machine, kite,
+// sprinkler) have places of their own, and saves that had them in the middle are moved there (user, 2026-12-04):
+// the bubble machine in the far left quarter, the kite lying on the snow left of the house, the sprinkler on the right
+const FIXED3 = { bubbles: { x: -125, d: 208 }, kite: { x: -38, d: 250 }, sprinkler: { x: 440, d: 192 } };
+Object.assign(TOY_SPOTS, { ball: { x: 230, d: 200 }, duck: { x: 60, d: 205 }, bone: { x: 120, d: 232 }, yarn: { x: 385, d: 232 }, rope: { x: 330, d: 215 }, temari: { x: 150, d: 190 } }, FIXED3);
+function placeFixedToys3() {
+  for (const k in FIXED3) if (S.toys.includes(k)) S.toyPos[k] = { ...FIXED3[k] };
+  // the others stay where they were left, but not in front of the yard (the cut-paper yard's spots were lower down)
+  S.toys.forEach(k => { const t = S.toyPos[k]; if (!t || FIXED3[k]) return; if (t.d < YD0 && TOY_SPOTS[k]) Object.assign(t, TOY_SPOTS[k]); t.x = clamp(t.x, YX0, YX1); t.d = clamp(t.d, YD0, YD1); });   // (to its own spot, so they don't pile up)
+}
+// the yarn's red thread on the snow: a soft round strand with a shadow and a sheen, like the rendered yarn ball
+function drawYarnThread3(ctx, pts) {
+  const line = (w, col, dy) => { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y + dy) : ctx.moveTo(x, y + dy)); ctx.stroke(); };
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  line(3.6, 'rgba(60,40,70,0.16)', 1.6); line(3, '#c63d46', 0); line(1.1, 'rgba(255,170,175,0.75)', -0.7);
+  ctx.restore();
+}
+const rollFrame3 = rot => Math.floor((((rot % TAU) + TAU) % TAU) / (TAU / 8)) % 8;
 // where he and the things on the snow may be: the yard in front of the house, both screens
 const YARD3 = { x0: -150, x1: 550, d0: 150, d1: 266 };
 const YX0 = -140, YX1 = 540, YD0 = 166, YD1 = 262;          // where he walks and things lie (a little inside YARD3)

@@ -230,9 +230,12 @@ if 'house' in PARTS:
 if 'props' in PARTS:
     # the yard's things (blender/props.py), each on its own at Parker's spot, lit for each time of day; like his frames
     import props
-    for o in bpy.data.objects:
-        if o.name in yard_objs and o.type == 'MESH': o.visible_camera = False; o.visible_shadow = False
-        if o.name in yard_objs and o.type == 'MESH' and not o.name.startswith('ground') and (o.matrix_world.translation.xy - SPOT.xy).length < 2.0: o.hide_render = True
+    # only the snow and the light are needed: the rest of the yard is taken away (getting thousands of tiles and tufts ready
+    # for every little render took far longer than the render itself)
+    for o in list(bpy.data.objects):
+        if o.name in yard_objs and o.type == 'MESH':
+            if o.name.startswith('ground'): o.visible_camera = False; o.visible_shadow = False
+            else: bpy.data.objects.remove(o, do_unlink=True)
     if not bpy.data.objects.get('catcher'):
         c = prim('cyl', 'catcher', None, (SPOT.x, SPOT.y, 0.001), (1.6, 1.6, 0.001), vertices=48); c.is_shadow_catcher = True
     sc.render.film_transparent = True
@@ -241,9 +244,11 @@ if 'props' in PARTS:
     for tod in TODS:
         look(tod); d = os.path.join(OUT, 'pk_' + tod); os.makedirs(d, exist_ok=True)
         if tod == 'night': so.rotation_euler = Vector((0.35, 0.6, -0.72)).to_track_quat('-Z', 'Y').to_euler()
-        for name, (build, half, tall) in CAT.items():
+        for name, (build, half, tall, k) in CAT.items():
             if only and name not in only: continue
-            props.clear(); build(SPOT.copy()); bpy.context.view_layer.update()
+            props.clear(); G = build(SPOT.copy()); G.scale = (k, k, k)
+            bpy.data.objects['catcher'].hide_render = props.shadowless(name)      # (floating, flying, held: no shadow on the snow)
+            bpy.context.view_layer.update()
             meta['props'][name] = border(SPOT + Vector((-half, -half, 0)), SPOT + Vector((half, half, tall)))
             render(os.path.join(d, f'pp_{name}.png'), 8 if QUICK else 48)
         props.clear()

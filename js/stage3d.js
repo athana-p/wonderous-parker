@@ -45,7 +45,8 @@ async function stage3dLook() {
   if (!ST3.pk[tod]) {
     const set = {}, names = Object.keys(ST3.meta.pk.frames), puffs = [...Array((ST3.meta.puff || {}).n || 0).keys()];
     await Promise.all([...names.map(n => load3(`pk_${tod}/pk_${n}.webp`).then(i => { set[n] = i; })), load3(`pk_${tod}/dandy.webp`).then(i => { set.dandy = i; }),
-      ...puffs.map(i => load3(`pk_${tod}/puff${i}.webp`).then(im => { set['puff' + i] = im; }))]);
+      ...puffs.map(i => load3(`pk_${tod}/puff${i}.webp`).then(im => { set['puff' + i] = im; })),
+      ...Object.keys(ST3.meta.props || {}).map(n => load3(`pk_${tod}/pp_${n}.webp`).then(im => { set['pp_' + n] = im; }))]);
     ST3.pk[tod] = set;
   }
   await loadHouses3(key, tod);
@@ -65,8 +66,11 @@ function stage3dCamera(dt) {
   if (!P.present || ROOMV.on) { CAM3.x += (CAM3.goal - CAM3.x) * (1 - Math.exp(-3 * dt)); return; }
   if (TT < CAM3.holdUntil) return;                                            // just let go: stay a moment
   if (CAM3.back != null) { CAM3.goal = CAM3.back; CAM3.back = null; }        // then back to the view from before the drag
-  const sx = P.x - CAM3.goal, edge = 110;                                     // (where the view is heading, so a slide back isn't cut short)
-  if (sx < edge) CAM3.goal = P.x - edge; else if (sx > SCENE_W - edge) CAM3.goal = P.x - (SCENE_W - edge);
+  const ball = typeof FETCH !== 'undefined' && FETCH.follow && S.toyPos.ball;               // a thrown ball: the view goes with it
+  if (ball && !/^(fetch|waitthrow|pickup)$/.test(P.mode) && Math.hypot(BALL.vx, BALL.vd) < 5 && BALL.z <= 0) FETCH.follow = false;   // (nobody after it)
+  const tx = ball && FETCH.follow ? ball.x : P.x;
+  const sx = tx - CAM3.goal, edge = 110;                                      // (where the view is heading, so a slide back isn't cut short)
+  if (sx < edge) CAM3.goal = tx - edge; else if (sx > SCENE_W - edge) CAM3.goal = tx - (SCENE_W - edge);
   CAM3.goal = clamp(CAM3.goal, CAM3.min, CAM3.max);
   CAM3.x += (CAM3.goal - CAM3.x) * (1 - Math.exp(-(TT < CAM3.holdUntil + 3 ? 1.8 : 3.5) * dt));   // after a drag: a gentle slide back to him
 }
@@ -171,8 +175,73 @@ function anchor3(which) {
   const a = A[L.n][which], spot = ST3.meta.spot;
   return [P.x + (a[0] - spot[0]) / PX3 * L.s * (L.flip ? -1 : 1), Y(P.d) + (a[1] - spot[1]) / PX3 * L.s - L.lift];
 }
+// ---------- the yard's things (render_variants.py parts=props): toys, gift box, snowman, dishes, gifts, held things, little effects ----------
+function propImg3(n, set = ST3.pkSet) { return set && set['pp_' + n]; }
+const hasProp3 = n => !!(propImg3(n) && ST3.meta.props && ST3.meta.props[n]);
+// a prop standing on the snow at (x, d); k: bigger or smaller than its render; lift: off the ground
+function drawProp3(ctx, n, x, d, o = {}) {
+  const img = propImg3(n), c = ST3.meta && ST3.meta.props && ST3.meta.props[n]; if (!img || !c) return false;
+  const s = depthScale(d) * (o.k || 1), spot = ST3.meta.spot, ax = (spot[0] - c[0]) / PX3 * s, ay = (spot[1] - c[1]) / PX3 * s, w = img.width / PX3 * s, h = img.height / PX3 * s;
+  const old = propImg3(n, ST3.pkOld), f = old ? fade3() : 1, a = o.alpha == null ? 1 : o.alpha;
+  ctx.save(); ctx.translate(x, Y(d) - (o.lift || 0)); if (o.rot) ctx.rotate(o.rot); if (o.flip) ctx.scale(-1, 1);
+  if (old && f < 1) { ctx.globalAlpha = a; ctx.drawImage(old, -ax, -ay, w, h); }
+  ctx.globalAlpha = a * f; ctx.drawImage(img, -ax, -ay, w, h); ctx.restore();
+  return true;
+}
+// where the thing itself is in its picture (its middle), worked out once from the picture
+function propMid3(img) {
+  if (img._mid) return img._mid;
+  try {
+    const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d'); x.drawImage(img, 0, 0);
+    const d = x.getImageData(0, 0, c.width, c.height).data; let x0 = c.width, y0 = c.height, x1 = 0, y1 = 0;
+    for (let y = 0; y < c.height; y += 2) for (let i = 0; i < c.width; i += 2) if (d[(y * c.width + i) * 4 + 3] > 60) { if (i < x0) x0 = i; if (i > x1) x1 = i; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    img._mid = x1 > x0 ? [(x0 + x1) / 2, (y0 + y1) / 2, x1 - x0] : [img.width / 2, img.height / 2, img.width];
+  } catch (e) { img._mid = [img.width / 2, img.height / 2, img.width]; }
+  return img._mid;
+}
+// a prop with its middle at (x, y): held in his mouth, or floating (hearts, z…); s = its scale
+function drawPropAt3(ctx, n, x, y, s, o = {}) {
+  const img = propImg3(n); if (!img) return false;
+  const m = propMid3(img), w = img.width / PX3 * s, h = img.height / PX3 * s, old = propImg3(n, ST3.pkOld), f = old ? fade3() : 1, a = o.alpha == null ? 1 : o.alpha;
+  ctx.save(); ctx.translate(x, y); if (o.rot) ctx.rotate(o.rot); if (o.flip) ctx.scale(-1, 1);
+  const dx = -m[0] / PX3 * s, dy = -m[1] / PX3 * s;
+  if (old && f < 1) { ctx.globalAlpha = a; ctx.drawImage(old, dx, dy, w, h); }
+  ctx.globalAlpha = a * f; ctx.drawImage(img, dx, dy, w, h); ctx.restore();
+  return true;
+}
+// a floating effect drawn where the paper one was (fx.heart / fx.z / fx.puff), about `size` scene units across
+function drawFxProp3(ctx, key, x, y, o) {
+  const n = { 'fx.heart': 'heart', 'fx.z': 'z', 'fx.puff': 'puff' }[key], img = n && propImg3(n); if (!img) return false;
+  const size = { heart: 15, z: 16, puff: 24 }[n] * (o.scale || 1), s = size / (propMid3(img)[2] / PX3);
+  return drawPropAt3(ctx, n, x, y, s, { alpha: o.alpha, rot: o.rot });
+}
+// what he holds in his mouth: the side-on picture when he is side-on, the front one when he faces us; walking away it is
+// hidden behind his head (drawn before him)
+function heldView3(n) { return /^walkb/.test(n) ? 'back' : /^(walk\d|sniff|look|bat|tug|nosepush|bow|stretch)/.test(n) ? 'side' : 'front'; }
+function heldItems3(dr) {
+  const out = new Set(), m = P.mode;
+  if (P.hold === 'twig' && m !== 'twigput') out.add('twig');
+  if (P.hold === 'ball' && !/^(sit|present|wag|tilt|sigh)$/.test(m)) out.add('ball');
+  if (P.carrying && m !== 'gift') out.add('card');
+  const h = held3(dr.key); if (h) out.add(h);
+  return [...out];
+}
+// how big each thing is in his mouth (its render is already drawn bigger than life)
+const HELD3_K = { ball: 0.5, card: 0.55, twig: 0.65, duck: 0.5, bone: 0.6, rope: 0.6 };
+// and on the snow: the toys a little smaller than their renders, so the ones near the front don't loom
+const TOY3_K = { ball: 0.78, duck: 0.72, bone: 0.8, rope: 0.8, bubbles: 0.78, yarn: 0.74, temari: 0.76, sprinkler: 0.8, kite: 0.8 };
+function drawHeld3(ctx, items, view) {
+  const mouth = anchor3('mouth'); if (!mouth || !items.length) return false;
+  const flip = !!(ST3.last && ST3.last.flip);
+  for (const it of items) {
+    const s = depthScale(P.d) * (HELD3_K[it] || 0.6);
+    const n = it === 'ball' ? 'ball' + (Math.floor((((BALL.rot % TAU) + TAU) % TAU) / (TAU / 8)) % 8) : `held_${it}_${view === 'side' ? 's' : 'f'}`;
+    if (!drawPropAt3(ctx, n, mouth[0] + 3 * s * (flip ? -1 : 1), mouth[1] + 4 * s, s, { flip: view === 'side' && flip, rot: (it === 'ball' ? 0 : 0.08) * (flip ? -1 : 1) })) return false;
+  }
+  return true;
+}
 // a thing the paper drawing holds in his mouth (the rendered frames don't have it, so it is drawn at the mouth)
-const HELD3 = ['card', 'ball', 'twig', 'duck', 'rope'];
+const HELD3 = ['card', 'ball', 'twig', 'duck', 'rope'];       // (and the bone while he chews, lying)
 function held3(key) { const a = key.split('|'); return a[0] === 'parker.sit' && HELD3.includes(a[5]) ? a[5] : a[0] === 'parker.lie' && a[3] === 'bone' ? 'bone' : null; }
 function parkerCenter3() { const h = anchor3('head'); return h ? [h[0], (h[1] + Y(P.d) - ST3.last.lift) / 2] : null; }
 function drawParker3(ctx, dr, alpha = 1, scaleMul = 1) {

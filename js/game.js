@@ -337,10 +337,10 @@ const BALL = { vx: 0, vd: 0, rot: 0, z: 0, vz: 0 }, BALL_X = [YX0, YX1], BALL_D 
 function playBall(n) {
   const t = S.toyPos.ball; t.x = clamp(t.x, ...BALL_X); t.d = clamp(t.d, ...BALL_D);
   let to = null;
-  for (let i = 0; i < 30 && !to; i++) { const x = rand([60, 340]), d = rand([104, 220]); if (Math.abs(x - t.x) > 80 && Math.hypot(x - t.x, d - t.d) < 230) to = { x, d }; }
-  if (!to) to = { x: t.x < 200 ? 260 : 140, d: 160 };
+  for (let i = 0; i < 30 && !to; i++) { const x = rand([YX0 + 40, YX1 - 40]), d = rand([YD0, YD1]); if (Math.abs(x - t.x) > 90 && Math.hypot(x - t.x, d - t.d) < 330) to = { x, d }; }   // the whole wide yard
+  if (!to) to = { x: t.x < 200 ? t.x + 160 : t.x - 160, d: (YD0 + YD1) / 2 };
   const side = Math.sign(to.x - t.x) || 1;
-  goTo(clamp(t.x - 34 * side, 8, 392), clamp(t.d, YD0, YD1), () => faceThen(side, () => setMode('nudge', 0.45, { n, to })));
+  goTo(clamp(t.x - 34 * side, YX0, YX1), clamp(t.d, YD0, YD1), () => faceThen(side, () => setMode('nudge', 0.45, { n, to })));
 }
 function kickBall() {
   const t = S.toyPos.ball, to = P.data.to || { x: t.x + 80 * P.face, d: t.d }, n = P.data.n + 1;
@@ -367,8 +367,13 @@ function updateBall(dt) {
     if (BALL.z <= 0) { const k = Math.max(0, v - BALL_DRAG * dt) / v; BALL.vx *= k; BALL.vd *= k; }      // rolling on the grass
     t.x += BALL.vx * dt; t.d += BALL.vd * dt; BALL.rot += BALL.vx * dt / 9;
   }
-  if (t.x < BALL_X[0] || t.x > BALL_X[1]) { BALL.vx *= -0.6; t.x = clamp(t.x, ...BALL_X); }
-  if (t.d < BALL_D[0] || t.d > BALL_D[1]) { BALL.vd *= -0.6; t.d = clamp(t.d, ...BALL_D); }
+  // the yard is wide now: at its edges the ball rolls into a snowbank (or the long grass) and stops with a puff, no bounce back
+  const outX = t.x < BALL_X[0] || t.x > BALL_X[1], outD = t.d < BALL_D[0] || t.d > BALL_D[1];
+  if (outX || outD) {
+    t.x = clamp(t.x, ...BALL_X); t.d = clamp(t.d, ...BALL_D);
+    if (BALL.z <= 0 && Math.hypot(BALL.vx, BALL.vd) > 40) { dustPuff(t.x, Y(t.d), 5); SFX.bounce(0.2); }
+    if (outX) BALL.vx = 0; if (outD) BALL.vd = 0; BALL.vx *= 0.4; BALL.vd *= 0.4;
+  }
 }
 // ---- 1. throw and fetch: drag the ball and let go; he runs after it, brings it back and waits for the next throw ----
 const FETCH = { drag: null, throws: 0 }, FETCH_SPOT = [200, 166];
@@ -392,7 +397,7 @@ function ballThrow() {
   if (sp > 700) { vx *= 700 / sp; vy *= 700 / sp; }
   if (sp < 60) { BALL.vz = 0; return; }                  // just put down: it drops where it is
   BALL.vx = vx * 0.75; BALL.vd = clamp(-vy * 0.5, -260, 300); BALL.vz = clamp(110 + Math.min(sp, 700) * 0.42, 140, 400);
-  SFX.whoosh(); FETCH.throws++;
+  SFX.whoosh(); FETCH.throws++; FETCH.viewX = CAM3.x + SCENE_W / 2; FETCH.follow = true;     // the view goes with the ball; he brings it back here
   if (!P.present || P.pack || /packup|departLook|arrive|gift/.test(P.mode)) return;
   if (P.hold && P.hold !== 'ball') dropHeld();
   wakeThen(() => setMode('fetch', null, {}));
@@ -407,13 +412,16 @@ function fetchUpdate(dt) {                 // running after the ball, following 
   if (Math.abs(t.x - P.x) > 6) P.face = side;
   const still = Math.hypot(BALL.vx, BALL.vd) < 30 && BALL.z < 4;
   if (L < 6 && still) {                    // got it
-    P.face = side; P.hold = 'ball'; SFX.pop(); setMode('pickup', 0.35);
+    P.face = side; P.hold = 'ball'; SFX.pop(); setMode('pickup', 0.35); FETCH.follow = false;     // (the view goes back to following him)
     return;
   }
   const step = Math.min(L, HABITS.fetchSpeed * dt); if (L > 0.01) { P.x += dx / L * step; P.d += dd / L * step; }
   if (WX.look === 'snow' && (P.walked = (P.walked || 0) + step) > HABITS.printEvery) leavePrint();
 }
-function fetchReturn() { goTo(FETCH_SPOT[0], FETCH_SPOT[1], () => faceThen(P.x < 200 ? 1 : -1, () => setMode('present', 0.7)), { speed: HABITS.fetchSpeed * 0.8 }); }
+function fetchReturn() {             // back to the middle of where you were looking when you threw it
+  const x = clamp(FETCH.viewX != null ? FETCH.viewX : FETCH_SPOT[0], YX0 + 40, YX1 - 40);
+  goTo(x, FETCH_SPOT[1], () => faceThen(1, () => setMode('present', 0.7)), { speed: HABITS.fetchSpeed * 0.8 });
+}
 function fetchDrop() {
   const s = depthScale(P.d); P.hold = null; S.toyPos.ball = { x: clamp(P.x + 44 * P.face * s, ...BALL_X), d: clamp(P.d - 8, ...BALL_D) }; BALL.z = 0; writeSave(S);
   if (FETCH.throws >= HABITS.fetchTire) { FETCH.throws = 0; setMode('pant', rand(HABITS.duration.pant)); }   // worn out: a little lie-down
@@ -557,7 +565,10 @@ function drawFX() {
   for (const p of FX) {
     if (p.delay > 0) continue;
     const u = p.age / p.life;
-    if (p.type === 'spr') drawSprite(sprite(p.key), p.x, p.y, { alpha: Math.min(1, (1 - u) * 2.2), rot: p.rot, shA: 0.15, scale: (p.scale || 1) * (p.grow ? lerp(0.6, 1.5, u) : 1) });
+    if (p.type === 'spr') {
+      const o = { alpha: Math.min(1, (1 - u) * 2.2), rot: p.rot, shA: 0.15, scale: (p.scale || 1) * (p.grow ? lerp(0.6, 1.5, u) : 1) };
+      if (!drawFxProp3(ctx, p.key, p.x, p.y, o)) drawSprite(sprite(p.key), p.x, p.y, o);          // hearts, z, sigh puffs: the rendered ones
+    }
     else if (p.type === 'glow') ART.draw('fx.glow', ctx, p.x, p.y, p.r * (0.6 + u * 0.6), p.rgb, 0.8 * (1 - u));
     else if (p.type === 'fly') {
       const e = smooth(u), cx = (p.x0 + p.x1) / 2, cy = Math.min(p.y0, p.y1) - 60;
@@ -605,10 +616,10 @@ function drawScene() {
   for (const it of items) {
     if (it.note) { drawNoteAt(ctx, it.note.x, Y(it.note.d), depthScale(it.note.d)); continue; }
     if (it.mig) { drawMoveInGift(); continue; }
-    if (it.dish) { const q = S.dishes[it.dish]; drawSprite(sprite('prop.dish|' + it.dish), q.x, Y(q.d), { scale: depthScale(q.d) }); continue; }
+    if (it.dish) { const q = S.dishes[it.dish]; if (!drawProp3(ctx, 'dish_' + it.dish, q.x, q.d)) drawSprite(sprite('prop.dish|' + it.dish), q.x, Y(q.d), { scale: depthScale(q.d) }); continue; }
     if (it.g) {
       const g = it.g, s = depthScale(g.d), tw = 0.5 + 0.5 * Math.sin(TT * 1.6 + g.id);
-      drawSprite(sprite(`gift.${g.kind}`), g.x, Y(g.d), { scale: s });
+      if (!drawProp3(ctx, 'gift_' + g.kind, g.x, g.d)) drawSprite(sprite(`gift.${g.kind}`), g.x, Y(g.d), { scale: s });
       if (tw > 0.85) ART.draw('fx.glow', ctx, g.x + 5, Y(g.d) - 18 * s, 20, '255,250,225', (tw - 0.85) * 4);    // a little glint now and then
     } else if (it.vis) {
       const s = depthScale(VIS.d), dr = visitorDrawing();
@@ -617,14 +628,15 @@ function drawScene() {
     } else if (it.snowman) { drawSnowmanItem();
     } else if (it.box) {
       if (S.giftNew) ART.draw('fx.glow', ctx, GIFTBOX.x, Y(GIFTBOX.d) - 14, 34, '255,236,170', 0.35 + 0.1 * Math.sin(TT * 2));
-      drawSprite(sprite('prop.giftbox'), GIFTBOX.x, Y(GIFTBOX.d), { scale: depthScale(GIFTBOX.d) });
+      if (!drawProp3(ctx, 'giftbox', GIFTBOX.x, GIFTBOX.d)) drawSprite(sprite('prop.giftbox'), GIFTBOX.x, Y(GIFTBOX.d), { scale: depthScale(GIFTBOX.d) });
     } else if (it.toy) {
       const t = S.toyPos[it.toy], s = depthScale(t.d), k = TOY_K[it.toy] || 0.6;
       if (it.toy === 'ball') {                     // a paper shadow on the grass that shrinks as the ball flies higher
         const hk = 1 / (1 + BALL.z / 40);
-        ART.draw('live.shadow.ball', ctx, t.x + 2, Y(t.d) + 1, 13 * s * (0.5 + 0.5 * hk), 4 * s * (0.5 + 0.5 * hk), hk);
-        drawSprite(sprite(`item.ball|${k}`), t.x, Y(t.d) - 11 * s - BALL.z, { scale: s, rot: BALL.rot, shA: BALL.z > 2 ? 0 : 0.22 });
-      } else drawSprite(sprite(`item.${it.toy}|${k}`), t.x, Y(t.d) - 11 * s, { scale: s, rot: it.toy === 'yarn' ? YARN.rot : it.toy === 'temari' ? TEMARI.rot : 0 });
+        ART.draw('live.shadow.ball', ctx, t.x + 2, Y(t.d) + 1, 13 * s * (0.5 + 0.5 * hk) * 1.3, 4 * s * (0.5 + 0.5 * hk) * 1.3, hk);
+        const fr = Math.floor((((BALL.rot % TAU) + TAU) % TAU) / (TAU / 8)) % 8;           // the rendered ball, turned as it rolls
+        if (!drawProp3(ctx, 'ball' + fr, t.x, t.d, { lift: BALL.z, k: TOY3_K.ball })) drawSprite(sprite(`item.ball|${k}`), t.x, Y(t.d) - 11 * s - BALL.z, { scale: s, rot: BALL.rot, shA: BALL.z > 2 ? 0 : 0.22 });
+      } else if (!drawProp3(ctx, it.toy, t.x, t.d, { k: TOY3_K[it.toy] || 0.8 })) drawSprite(sprite(`item.${it.toy}|${k}`), t.x, Y(t.d) - 11 * s, { scale: s, rot: it.toy === 'yarn' ? YARN.rot : it.toy === 'temari' ? TEMARI.rot : 0 });
     } else if (it.f) {
       const f = it.f, s = depthScale(f.d), grow = smooth(clamp((now - f.born) / 1200)), sw = 0.035 * Math.sin(TT * 1.1 + f.id * 1.7);
       if (grow > 0 && !drawDandy3(ctx, f, grow, sw)) drawSprite(sprite(`prop.dandelion|${f.kind}`), f.x, Y(f.d), { scale: s * lerp(0.2, 1, grow), alpha: Math.min(1, grow * 3), rot: sw });
@@ -634,13 +646,17 @@ function drawScene() {
       if ((P.prevLift || 0) > 5 && dr.lift < 1) dustPuff(P.x, Y(P.d));
       P.prevLift = dr.lift;
       const goin = P.mode === 'goin' ? clamp((TT - P.t0) / 0.5) : 0;     // the rendered frames carry their own soft shadow
+      const fr3 = ST3.pkSet && parkerFrame3(dr), view3 = fr3 ? heldView3(fr3.n) : 'side', held = heldItems3(dr);
+      let heldDone = false;
+      if (view3 === 'back' && held.length) heldDone = drawHeld3(ctx, held, view3);      // walking away: behind his head
       if (!drawParker3(ctx, dr, 1 - goin, 1 - 0.3 * goin)) drawSprite(sprite(dr.key), P.x, Y(P.d) - dr.lift, { sx: dr.sx, scale: s * (1 - 0.3 * goin), alpha: 1 - goin });
       if (P.mode === 'turn') ART.draw('fx.glow', ctx, P.x, Y(P.d) - 50 * s, 46, '255,240,200', 0.5);
-      const mouth = anchor3('mouth');                // (the rendered frame's mouth; the paper offsets if there is none)
-      if (P.hold === 'twig' && !/^(twigput)$/.test(P.mode)) drawSprite(sprite('item.twig|0.55'), mouth ? mouth[0] + 8 * P.face * s : P.x + (P.mode === 'sniff' ? 66 : 70) * P.face * s * Math.abs(dr.sx), mouth ? mouth[1] + 6 * s : Y(P.d) - (P.mode === 'sniff' ? 26 : 56) * s - dr.lift, { scale: s, sx: P.face, rot: 0.1 });
-      if (P.hold === 'ball' && !/^(sit|present|wag|tilt|sigh)$/.test(P.mode)) drawSprite(sprite('item.ball|0.42'), mouth ? mouth[0] + 4 * P.face * s : P.x + (P.mode === 'pickup' ? 66 : 70) * P.face * s * Math.abs(dr.sx), mouth ? mouth[1] + 10 * s : Y(P.d) - (P.mode === 'pickup' ? 26 : 56) * s - dr.lift, { scale: s, rot: BALL.rot });   // the ball in his mouth
-      if (P.carrying && P.mode !== 'gift') drawSprite(sprite('item.card|0.5'), mouth ? mouth[0] + 6 * P.face * s : P.x + 64 * P.face * s * Math.abs(dr.sx), mouth ? mouth[1] + 4 * s : Y(P.d) - 72 * s - dr.lift, { scale: s, rot: 0.15 * P.face });   // the card in his mouth on the way
-      const h3 = mouth && held3(dr.key); if (h3) drawSprite(sprite(`item.${h3}|0.5`), mouth[0] + 6 * P.face * s, mouth[1] + 4 * s, { scale: s, rot: 0.15 * P.face });   // the card he brings you, the toy he won
+      if (view3 !== 'back' && held.length) heldDone = drawHeld3(ctx, held, view3);
+      const mouth = heldDone ? null : anchor3('mouth');     // (no rendered held things: the paper ones, at the frame's mouth or the paper offsets)
+      if (!heldDone && P.hold === 'twig' && !/^(twigput)$/.test(P.mode)) drawSprite(sprite('item.twig|0.55'), mouth ? mouth[0] + 8 * P.face * s : P.x + (P.mode === 'sniff' ? 66 : 70) * P.face * s * Math.abs(dr.sx), mouth ? mouth[1] + 6 * s : Y(P.d) - (P.mode === 'sniff' ? 26 : 56) * s - dr.lift, { scale: s, sx: P.face, rot: 0.1 });
+      if (!heldDone && P.hold === 'ball' && !/^(sit|present|wag|tilt|sigh)$/.test(P.mode)) drawSprite(sprite('item.ball|0.42'), mouth ? mouth[0] + 4 * P.face * s : P.x + (P.mode === 'pickup' ? 66 : 70) * P.face * s * Math.abs(dr.sx), mouth ? mouth[1] + 10 * s : Y(P.d) - (P.mode === 'pickup' ? 26 : 56) * s - dr.lift, { scale: s, rot: BALL.rot });   // the ball in his mouth
+      if (!heldDone && P.carrying && P.mode !== 'gift') drawSprite(sprite('item.card|0.5'), mouth ? mouth[0] + 6 * P.face * s : P.x + 64 * P.face * s * Math.abs(dr.sx), mouth ? mouth[1] + 4 * s : Y(P.d) - 72 * s - dr.lift, { scale: s, rot: 0.15 * P.face });   // the card in his mouth on the way
+      const h3 = !heldDone && mouth && held3(dr.key); if (h3) drawSprite(sprite(`item.${h3}|0.5`), mouth[0] + 6 * P.face * s, mouth[1] + 4 * s, { scale: s, rot: 0.15 * P.face });   // the card he brings you, the toy he won
       if (P.mode === 'gift') ART.draw('fx.glow', ctx, P.x, Y(P.d) - 70 * s, 70, '255,236,170', 0.25 + 0.08 * Math.sin(TT * 2.5));
       if (/^sun|catsun/.test(P.mode)) ART.draw('fx.glow', ctx, P.x + 14 * P.face * s, Y(P.d) - 30 * s, 84, '255,232,170', 0.3 + 0.05 * Math.sin(TT * 1.3));   // warm in the sun
     }
@@ -876,7 +892,7 @@ function bubbleNext() {                  // pick the lowest bubble he can reach 
 }
 // where to stand for a bubble: just behind it on the side he's facing (he only turns round once it's clearly behind him)
 function bubbleSpot(b) {
-  const side = Math.abs(b.x - P.x) > 14 ? Math.sign(b.x - P.x) : P.face, tx = clamp(b.x - 30 * side, 20, 380), dx = tx - P.x, dd = clamp(b.d, YD0, YD1) - P.d;
+  const side = Math.abs(b.x - P.x) > 14 ? Math.sign(b.x - P.x) : P.face, tx = clamp(b.x - 30 * side, YX0, YX1), dx = tx - P.x, dd = clamp(b.d, YD0, YD1) - P.d;
   return { side, dx, dd, L: Math.hypot(dx, dd) };
 }
 function bubbleUpdate(dt) {
@@ -986,14 +1002,14 @@ function ropeGrab(x, y, id) {
   Object.assign(TUG, { on: true, id, ax: x, ay: y, bx: other[0], by: other[1], growlAt: TT + 0.6 });
   const side = Math.sign(x - other[0]) || 1, t = S.toyPos.rope;
   if (P.hold && P.hold !== 'ball') dropHeld();
-  wakeThen(() => goTo(clamp(other[0] - 56 * side * depthScale(t.d), 20, 380), clamp(t.d, YD0, YD1), () => faceThen(side, () => { if (TUG.on) { TUG.x0 = P.x; setMode('tug', null); SFX.growl(); } else ropePickUp(); }), { speed: 100 }));
+  wakeThen(() => goTo(clamp(other[0] - 56 * side * depthScale(t.d), YX0, YX1), clamp(t.d, YD0, YD1), () => faceThen(side, () => { if (TUG.on) { TUG.x0 = P.x; setMode('tug', null); SFX.growl(); } else ropePickUp(); }), { speed: 100 }));
   return true;
 }
 function ropeMouth() { const s = depthScale(P.d); return [P.x + 66 * P.face * s, Y(P.d) - 62 * s]; }
 function tugUpdate(dt) {                 // braced and pulling back; a strong pull drags him a little, then he wins it back
   const [mx, my] = ropeMouth(), dist = Math.hypot(TUG.ax - mx, TUG.ay - my), tension = clamp((dist - TUG_LEN) / 70), away = -P.face;
   const want = TUG.x0 + away * (tension > 0.7 ? -14 : 22) * (tension > 0.7 ? tension : 1);
-  P.x += clamp(want - P.x, -30 * dt, 30 * dt); P.x = clamp(P.x, 20, 380);
+  P.x += clamp(want - P.x, -30 * dt, 30 * dt); P.x = clamp(P.x, YX0, YX1);
   if (Math.sign(TUG.ax - P.x) !== P.face && Math.abs(TUG.ax - P.x) > 30) P.face = -P.face;
   if (TT > TUG.growlAt) { TUG.growlAt = TT + rand([1, 1.8]); SFX.growl(); }
 }
@@ -1025,7 +1041,8 @@ function kiteGrab(x, y, id) {
   if (!KITE.on || KITE.landing || Math.hypot(x - KITE.x, y - KITE.y) > 42) return false;
   KITE.drag = { id, x0: x, y0: y, moved: 0 }; return true;
 }
-function kiteMove(x, y) { const [top, low] = kiteSky(), D = KITE.drag; D.moved += Math.hypot(x - D.x0, y - D.y0); D.x0 = x; D.y0 = y; KITE.tx = clamp(x, 36, SCENE_W - 36); KITE.ty = clamp(y, top, low); KITE.idleAt = TT; }
+// (the kite stays in the part of the sky you are looking at)
+function kiteMove(x, y) { const [top, low] = kiteSky(), D = KITE.drag; D.moved += Math.hypot(x - D.x0, y - D.y0); D.x0 = x; D.y0 = y; KITE.tx = clamp(x, CAM3.x + 36, CAM3.x + SCENE_W - 36); KITE.ty = clamp(y, top, low); KITE.idleAt = TT; }
 function kiteUp() { const D = KITE.drag; KITE.drag = null; if (D && D.moved < 8) kiteLand(); }    // a tap without dragging reels it in
 function kiteLand() { if (!KITE.on) return; const t = S.toyPos.kite; KITE.landing = true; KITE.tx = t.x; KITE.ty = Y(t.d) - 14 * depthScale(t.d); }
 function updateKite(dt) {
@@ -1062,7 +1079,9 @@ function drawKiteShadow() {
 }
 function drawFlyingKite() {
   if (!KITE.on) return;
-  ART.draw('live.kiteString', ctx, SCENE_W / 2 + 30, V.H + 10, KITE.x, KITE.y);     // the string, held by you below the screen
+  ART.draw('live.kiteString', ctx, CAM3.x + SCENE_W / 2 + 30, V.H + 10, KITE.x, KITE.y);     // the string, held by you below the screen
+  const kimg = propImg3('kite');
+  if (kimg) { drawPropAt3(ctx, 'kite', KITE.x, KITE.y + 14, 46 / (propMid3(kimg)[2] / PX3), { rot: KITE.rot }); return; }   // the rendered kite (its tail is part of it)
   const cols = ART.KITE_BOWS;
   KITE.tail.forEach((p, i) => { const s = sprite(`prop.kitebow|${cols[i % 3]}`); drawSprite(s, p[0], p[1], { rot: Math.sin(TT * 5 + i) * 0.5, shA: 0.12, scale: 1.3 }); });
   drawSprite(sprite('prop.kite'), KITE.x, KITE.y, { rot: KITE.rot, scale: 1.45 });
@@ -1101,8 +1120,11 @@ function twigPut() {
 }
 function drawSnowmanItem() {
   const m = S.snowman, s = depthScale(m.d);
-  if (m.twig) return drawSprite(sprite('item.twig|0.8'), m.x + 6, Y(m.d) - 3, { scale: s, rot: 0.12 });
+  if (m.twig) { if (!drawProp3(ctx, 'twig', m.x + 6, m.d)) drawSprite(sprite('item.twig|0.8'), m.x + 6, Y(m.d) - 3, { scale: s, rot: 0.12 }); return; }
   const u = clamp((TT - SNOWPOP.t0) / 0.5), pop = u < 1 ? [0.5, 0.8, 1.08, 0.97, 1, 1][Math.floor(u * 6)] : 1;   // rolls in on twos
+  const melt = m.melt || 0, n3 = m.stage === 0 ? 'snowman0_0' : melt > 0.92 ? (m.stage === 3 ? 'snowmanGone' : 'snowman0_0') : `snowman${m.stage}_${melt < 0.25 ? 0 : melt < 0.6 ? 1 : 2}`;
+  const k3 = melt > 0.92 && m.stage !== 3 ? Math.max(0.2, 1 - (melt - 0.92) * 8) * 0.7 : 1;      // (what's left of a small one)
+  if (drawProp3(ctx, n3, m.x, m.d, { k: pop * k3 })) return;
   drawSprite(sprite(`prop.snowman|${m.stage}|${Math.round((m.melt || 0) * 10)}`), m.x, Y(m.d), { scale: s * pop });
 }
 // ---------- 7. the sprinkler (sunny days, not in winter): tap it on; paper-strip water arcs, he jumps about in it ----------
@@ -1179,7 +1201,7 @@ function drawSay() {
   const B = SAY.img, s = depthScale(P.d), lying = isLying(), dr = parkerDrawing();
   const [ox, oy] = lying ? [46, 74] : /^(trot|look|sniff|stand|watch|turn|chase|wet)$/.test(P.mode) ? [40, 124] : [20, 132];
   const tx = P.x + ox * P.face * s, ty = Y(P.d) - oy * s - dr.lift + 1.5 * Math.sin(TT * 2);
-  const bx = clamp(tx - B.w / 2, 6, SCENE_W - B.w - 6), by = ty - 10 - B.h;
+  const bx = clamp(tx - B.w / 2, CAM3.x + 6, CAM3.x + SCENE_W - B.w - 6), by = ty - 10 - B.h;     // (inside the part of the yard you see)
   const u = TT - SAY.t0, pop = [0.55, 0.85, 1.06, 1][Math.min(3, Math.floor(u * 12))];   // pops in on twos
   const a = TT > SAY.until ? clamp(1 - (TT - SAY.until) / 0.35) : 1;
   ART.draw('live.say', ctx, B, tx, ty, bx, by, P.face, pop, a);

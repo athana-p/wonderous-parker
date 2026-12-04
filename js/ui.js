@@ -428,9 +428,13 @@ async function shareImage(file) {
 // ---------- settings: language, sound, export / import the save ----------
 function saveCode() { const json = JSON.stringify({ app: 'wonderous-parker', exportedAt: new Date().toISOString(), save: S }); return 'PT1:' + btoa(unescape(encodeURIComponent(json))); }
 function readSaveText(text) {
-  text = (text || '').trim(); let obj;
-  if (text.startsWith('PT1:')) obj = JSON.parse(decodeURIComponent(escape(atob(text.slice(4)))));
-  else obj = JSON.parse(text);
+  // forgiving: words around the code, line breaks or spaces from a chat or a note, invisible characters are all skipped
+  text = (text || '').replace(/[\u200B-\u200D\u2060\uFEFF]/g, '').trim(); let obj;
+  const at = text.indexOf('PT1:');
+  if (at >= 0) {
+    const b64 = text.slice(at + 4).replace(/\s+/g, '').match(/^[A-Za-z0-9+/=]*/)[0];
+    try { obj = JSON.parse(decodeURIComponent(escape(atob(b64)))); } catch (e) { throw new Error('cut'); }     // a code, but not all of it
+  } else { const j = text.indexOf('{'), k = text.lastIndexOf('}'); obj = JSON.parse(j >= 0 && k > j ? text.slice(j, k + 1) : text); }
   const s = migrateSave(obj && (obj.app === 'wonderous-parker' || obj.app === 'parker-trip') ? obj.save : obj);     // the cut-paper game's saves come in as they are
   if (!s || typeof s.dandelions !== 'number' || !Array.isArray(s.field)) throw new Error('bad');
   return s;
@@ -464,7 +468,7 @@ function renderSettings(body) {
   file.onchange = () => { const f = file.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { paste.value = r.result; status.textContent = T('ui.import.loaded'); }; r.readAsText(f); };
   let sure = false; const imp = el('button', 'pill btn wide', T('ui.import.go'));
   imp.onclick = () => {
-    let s; try { s = readSaveText(paste.value); } catch (e) { status.textContent = T('ui.import.bad'); return; }
+    let s; try { s = readSaveText(paste.value); } catch (e) { status.textContent = T(e.message === 'cut' ? 'ui.import.cut' : 'ui.import.bad'); return; }
     if (!sure) { sure = true; imp.textContent = T('ui.import.sure'); status.textContent = T('ui.import.warn'); return; }
     S = s; writeSave(S); location.reload();
   };

@@ -9,7 +9,7 @@ function showWelcome() {
   paste.oninput = () => { ready = null; go.textContent = T('wel.import'); status.textContent = ''; };
   go.onclick = () => {
     if (ready) { S = ready; writeSave(S); location.reload(); return; }
-    let s; try { s = readSaveText(paste.value); } catch (e) { status.textContent = T('wel.bad'); return; }
+    let s; try { s = readSaveText(paste.value); } catch (e) { status.textContent = T(e.message === 'cut' ? 'ui.import.cut' : 'wel.bad'); return; }
     ready = s; go.textContent = T('wel.confirm');
     status.textContent = T('wel.summary').replace('{d}', s.dandelions).replace('{c}', Object.keys(s.album || {}).length)
       .replace('{o}', ((s.wardrobe && s.wardrobe.owned) || []).length).replace('{h}', s.house || 1).replace('{f}', Object.keys(s.friends || {}).length);

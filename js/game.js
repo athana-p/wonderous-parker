@@ -616,7 +616,7 @@ function drawScene() {
   for (const it of items) {
     if (it.note) { drawNoteAt(ctx, it.note.x, Y(it.note.d), depthScale(it.note.d)); continue; }
     if (it.mig) { drawMoveInGift(); continue; }
-    if (it.dish) { const q = S.dishes[it.dish]; if (!drawProp3(ctx, 'dish_' + it.dish, q.x, q.d)) drawSprite(sprite('prop.dish|' + it.dish), q.x, Y(q.d), { scale: depthScale(q.d) }); continue; }
+    if (it.dish) { const q = S.dishes[it.dish]; if (!drawProp3(ctx, 'dish_' + it.dish, q.x, q.d, { k: DISH3_K })) drawSprite(sprite('prop.dish|' + it.dish), q.x, Y(q.d), { scale: depthScale(q.d) }); continue; }
     if (it.g) {
       const g = it.g, s = depthScale(g.d), tw = 0.5 + 0.5 * Math.sin(TT * 1.6 + g.id);
       if (!drawProp3(ctx, 'gift_' + g.kind, g.x, g.d)) drawSprite(sprite(`gift.${g.kind}`), g.x, Y(g.d), { scale: s });
@@ -1220,7 +1220,7 @@ function birdPerches(near) {
 }
 function giftSpot(x0, d0) {             // a free spot on the lawn (near x0/d0 if given)
   for (let i = 0; i < 40; i++) {
-    const x = x0 != null ? clamp(x0 + (Math.random() - 0.5) * (20 + i * 4), YX0, YX1) : YX0 + Math.random() * (YX1 - YX0), d = d0 != null ? clamp(d0 + (Math.random() - 0.5) * (10 + i * 2), YD0, YD1) : 100 + Math.random() * 120;
+    const x = x0 != null ? clamp(x0 + (Math.random() - 0.5) * (20 + i * 4), YX0, YX1) : YX0 + Math.random() * (YX1 - YX0), d = d0 != null ? clamp(d0 + (Math.random() - 0.5) * (10 + i * 2), YD0, YD1) : YD0 + Math.random() * (YD1 - YD0);
     if (spotFree(x, d) && S.gifts.every(g => Math.hypot(g.x - x, (g.d - d) * 1.6) > 30) && Math.hypot(x - GIFTBOX.x, d - GIFTBOX.d) > 30) return [x, d];
   }
   return [x0 != null ? clamp(x0, YX0, YX1) : 200, d0 != null ? clamp(d0, YD0, YD1) : 160];

@@ -101,4 +101,7 @@ const PALS = {
   nameMax: 8,                     // a name can be this long (from level 2)
   play: { sparrow: 0.6, cat: 0.7, squirrel: 0.6 },      // level 3: chance they play with him when he's out and free
 };
-const DISH_SPOTS = { sparrow: [92, 196], squirrel: [330, 128], cat: [214, 214] };   // where each dish would like to go (moved if busy)
+// where each dish would like to go (moved if busy). The 3D yard is two screens wide: spread out, each where its visitor
+// comes in: the sparrow's seeds by the bushes on the left, the squirrel's nuts under the trees on the right, the cat's fish
+// in front of the mailbox (user, 2026-12-04: the dishes were crowded into the middle)
+const DISH_SPOTS = { sparrow: [-95, 248], squirrel: [500, 238], cat: [300, 226] };

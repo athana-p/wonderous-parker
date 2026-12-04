@@ -29,7 +29,7 @@ function depthScale(d) { return ST3.meta ? SPOT_D3 / depth3(d) : 1; }
 // ---------- loading ----------
 function load3(src) { return new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = IMG3D + src; }); }
 async function stage3dInit() {
-  ST3.meta = await (await fetch(IMG3D + 'meta.json')).json();
+  ST3.meta = await (await fetch(IMG3D + 'meta.json', { cache: 'no-cache' })).json();       // (never an old copy: it says which pictures exist)
   PX3 = ST3.meta.size[0] / 2 / SCENE_W;
   const spot = ST3.meta.spot; SPOT_D_SCENE = (ST3.meta.size[1] - spot[1]) / PX3; SPOT_D3 = depth3(SPOT_D_SCENE);
   layoutHouses3();
@@ -229,7 +229,8 @@ function heldItems3(dr) {
 // how big each thing is in his mouth (its render is already drawn bigger than life)
 const HELD3_K = { ball: 0.5, card: 0.55, twig: 0.65, duck: 0.5, bone: 0.6, rope: 0.6 };
 // and on the snow: the toys a little smaller than their renders, so the ones near the front don't loom
-const TOY3_K = { ball: 0.78, duck: 0.72, bone: 0.8, rope: 0.8, bubbles: 0.78, yarn: 0.74, temari: 0.76, sprinkler: 0.8, kite: 0.8 };
+const TOY3_K = { ball: 0.78, duck: 0.5, bone: 0.8, rope: 0.58, bubbles: 0.78, yarn: 0.74, temari: 0.76, sprinkler: 0.8, kite: 0.8 };   // (the duck as big as in his mouth: user, 2026-12-04)
+const DISH3_K = 0.55;                // the visitors' snack dishes: a saucer, not a plate he could sit on
 function drawHeld3(ctx, items, view) {
   const mouth = anchor3('mouth'); if (!mouth || !items.length) return false;
   const flip = !!(ST3.last && ST3.last.flip);

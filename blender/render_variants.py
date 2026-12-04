@@ -1,6 +1,7 @@
 # Render the yard for several seasons and times of day (each in two layers: far + near), and Parker's frames lit for
 # each time of day. Rain needs no render of its own: the page lays rain over the spring yard.
 # usage: python render_variants.py OUT_DIR [quick] [seasons=winter] [tods=morning,day,dusk,night] [parts=bg,pk]   (one season per run)
+#   Parker's frames: parts=pk house=0 (no house in the scene: its window lights would throw his shadow forward)
 #   OUT/{season}_{tod}_far.png, OUT/{season}_{tod}_near.png, OUT/pk_{tod}/pk_*.png + dandy.png, OUT/meta.json
 import sys, os, math, json, time, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -144,14 +145,25 @@ if 'pk' in PARTS:
     meta['pk'] = {'frames': {}}
     for tod in TODS:
         look(tod); d = os.path.join(OUT, 'pk_' + tod); os.makedirs(d, exist_ok=True)
+        if tod == 'night':      # the moon from a little to the side, so his shadow sits under him (from straight ahead it hid behind him)
+            so.rotation_euler = Vector((0.35, 0.6, -0.72)).to_track_quat('-Z', 'Y').to_euler()
+        # a warm glow on his back from the lit windows behind him, at dusk and at night: a light that throws no shadow
+        # (the house's own lights would throw his shadow forward, and each house has its windows somewhere else)
+        rim = bpy.data.objects.get('rimL')
+        if not rim:
+            rl = bpy.data.lights.new('rimL', 'POINT'); rl.color = lin('#ffc47a')[:3]; rl.shadow_soft_size = 0.8; rl.use_shadow = False
+            rim = bpy.data.objects.new('rimL', rl); link(rim); rim.location = SPOT + Vector((-0.6, 3.2, 1.5))
+        rim.data.energy = {'dusk': 90, 'night': 130}.get(tod, 0)
         meta['pk']['crop'] = border(SPOT + Vector((-0.95, -0.75, 0)), SPOT + Vector((0.95, 0.75, 1.35)))
         for face, mouth, frames in sets:
             if QUICK and face != 'open': continue
+            if ARGS.get('frames') and not any(n in ARGS['frames'].split(',') for n, _ in frames): continue
             for o in list(bpy.data.objects):
                 if o.name.startswith('pk_'): bpy.data.objects.remove(o, do_unlink=True)
             P = parker.build(face, mouth, tex_dir=TEX)
             for name, kw in frames:
                 if QUICK and name not in ('walk0', 'idle0', 'walkf0', 'belly0'): continue
+                if ARGS.get('frames') and name not in ARGS['frames'].split(','): continue          # frames=sit0,lie0: only these
                 kw = dict(kw); kw['heading'] = math.radians(kw['heading']); parker.pose(P, x=SPOT.x, y=SPOT.y, **kw)
                 render(os.path.join(d, f'pk_{name}.png'), 8 if QUICK else 64); meta['pk']['frames'][name] = 1
                 nose, head = bpy.data.objects['pk_nose'].matrix_world.translation, P['head'].matrix_world.translation
@@ -213,6 +225,28 @@ if 'house' in PARTS:
             for o in dark: o.hide_render = True
         hm.setdefault('looks', [])
         if f'{season}_{tod}' not in hm['looks']: hm['looks'].append(f'{season}_{tod}')
+        json.dump(meta, open(os.path.join(OUT, 'meta.json'), 'w'))
+
+if 'props' in PARTS:
+    # the yard's things (blender/props.py), each on its own at Parker's spot, lit for each time of day; like his frames
+    import props
+    for o in bpy.data.objects:
+        if o.name in yard_objs and o.type == 'MESH': o.visible_camera = False; o.visible_shadow = False
+        if o.name in yard_objs and o.type == 'MESH' and not o.name.startswith('ground') and (o.matrix_world.translation.xy - SPOT.xy).length < 2.0: o.hide_render = True
+    if not bpy.data.objects.get('catcher'):
+        c = prim('cyl', 'catcher', None, (SPOT.x, SPOT.y, 0.001), (1.6, 1.6, 0.001), vertices=48); c.is_shadow_catcher = True
+    sc.render.film_transparent = True
+    CAT = props.catalog(); only = ARGS.get('frames', '').split(',') if ARGS.get('frames') else None
+    meta.setdefault('props', {})
+    for tod in TODS:
+        look(tod); d = os.path.join(OUT, 'pk_' + tod); os.makedirs(d, exist_ok=True)
+        if tod == 'night': so.rotation_euler = Vector((0.35, 0.6, -0.72)).to_track_quat('-Z', 'Y').to_euler()
+        for name, (build, half, tall) in CAT.items():
+            if only and name not in only: continue
+            props.clear(); build(SPOT.copy()); bpy.context.view_layer.update()
+            meta['props'][name] = border(SPOT + Vector((-half, -half, 0)), SPOT + Vector((half, half, tall)))
+            render(os.path.join(d, f'pp_{name}.png'), 8 if QUICK else 48)
+        props.clear()
         json.dump(meta, open(os.path.join(OUT, 'meta.json'), 'w'))
 
 if 'puff' in PARTS:

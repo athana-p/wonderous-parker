@@ -148,6 +148,8 @@ def cottage(M, at=(-0.85, 0, 0)):
     prim('torus', 'd_ring', M['trim'], (gx, -0.17, 0.2 + dh + 0.05), (1, 1, 1), (math.pi / 2, 0, 0), H, major_radius=0.13, minor_radius=0.03)
     prim('cyl', 'd_glass', M['win'], (gx, -0.15, 0.2 + dh + 0.05), (0.12, 0.12, 0.02), (math.pi / 2, 0, 0), H, vertices=24)
     ball('d_knob', M['gold'], (gx + dw / 2 - 0.12, -0.2, 0.95), 0.04, H)
+    doorway(M, H, gx, -0.12, 0.2, dw, dh)
+    marks(H, door=(gx, -0.75, 0), peek=(gx, -0.06, 0.2), ridge=((-W / 2 - 0.2, D / 2, RZ + 0.35), (W / 2 + 0.2, D / 2, RZ + 0.35)))
     # lantern beside the door
     lx = gx + gw / 2 + 0.25
     _rbox('l_arm', M['black'], (lx, -0.12, 1.85), (0.05, 0.2, 0.05), H)
@@ -248,6 +250,7 @@ def doghouse(M, at=(-0.6, -0.3, 0)):
     paw(M['clay'], H, (0, -0.12, zs + 0.18), 0.06)
     for x in (-0.55, 0.6):
         ball('drift', M['snow'], (x, -0.22, 0.02), 0.24, H, (1.4, 0.7, 0.45))
+    marks(H, door=(0, -0.5, 0), peek=(0, -0.02, 0.24), ridge=((0, -0.25, RZ + 0.2), (0, D + 0.15, RZ + 0.2)))
     H.scale = (1.3, 1.3, 1.3)              # big enough for him to curl up inside
     return H
 
@@ -293,6 +296,8 @@ def cabin(M, at=(-0.7, 0, 0)):
     prim('cyl', 'd_glass', M['win'], (dx, -0.23, 0.2 + dh + 0.04), (0.11, 0.11, 0.02), (math.pi / 2, 0, 0), H, vertices=24)
     ball('d_knob', M['gold'], (dx + dw / 2 - 0.11, -0.27, 0.8), 0.035, H)
     _rbox('d_step', M['stone'], (dx, -0.45, 0.06), (dw + 0.35, 0.4, 0.12), H, bevel=0.05)
+    doorway(M, H, dx, -0.19, 0.2, dw, dh)
+    marks(H, door=(dx, -0.75, 0), peek=(dx, -0.12, 0.2), ridge=((0, -0.3, RZ + 0.22), (0, D + 0.15, RZ + 0.22)))
     window(M, H, 0.62, z0=0.85, w=0.66, h=0.62, box=False, y=-0.2)
     _rbox('h_sign', M['deck'], (0, -0.16, zs + 0.32), (0.4, 0.05, 0.28), H, bevel=0.03)
     paw(M['clay'], H, (0, -0.2, zs + 0.32), 0.07)
@@ -302,6 +307,24 @@ def cabin(M, at=(-0.7, 0, 0)):
     for x in (-1.25, 0.1, 1.2):
         ball('drift', M['snow'], (x, -0.3, 0.02), 0.3, H, (1.5, 0.7, 0.45))
     return H
+
+
+def doorway(M, H, x, y, z, w, h):
+    """the dark inside behind the door, shown (with the door taken away) when he peeks out"""
+    d = shape_prism('d_dark', arch(w + 0.02, h), 0.04, plain('dh_dark', '#3b2a28', 0.95, 0.0), H, (x, y, z)); d.hide_render = True
+
+
+def marks(H, door, peek, ridge):
+    """empties the renderer reads: the snow in front of his door, where he lies to peek out, the two ends of the ridge"""
+    empty('mk_door', door, H); empty('mk_peek', peek, H); empty('mk_ridgeA', ridge[0], H); empty('mk_ridgeB', ridge[1], H)
+
+
+def dust_puff(M, at, seed):
+    """a soft white felt puff of dust (the house going up): a few overlapping balls"""
+    r = random.Random(40 + seed); mat = M.setdefault('dust', felt('dust', '#fbf6ef', '#efe7dc', sheen=0.8, sub=0.5, bump=0.3, scale=40))
+    for k in range(6 + seed):
+        a = r.uniform(0, 2 * math.pi); d = r.uniform(0.1, 0.38)
+        ball('dp_ball', mat, (at[0] + math.cos(a) * d, at[1] + math.sin(a) * d * 0.5, at[2] + r.uniform(-0.2, 0.25)), r.uniform(0.22, 0.38), None)
 
 
 HOUSE_BUILD = {1: doghouse, 2: cabin, 3: lambda M: cottage(M)}

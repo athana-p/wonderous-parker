@@ -73,6 +73,17 @@ def far(o):
     return c.y > 4.6
 
 
+def border(lo, hi):
+    """render only the part of the picture this box covers; returns its top-left corner in the full picture"""
+    xs, ys = [], []
+    for x in (lo.x, hi.x):
+        for y in (lo.y, hi.y):
+            for z in (lo.z, hi.z):
+                v = world_to_camera_view(sc, cam, Vector((x, y, z))); xs.append(v.x); ys.append(v.y)
+    b = (max(0.0, min(xs)), min(1.0, max(xs)), max(0.0, min(ys)), min(1.0, max(ys)))
+    sc.render.use_border = True; sc.render.use_crop_to_border = True
+    sc.render.border_min_x, sc.render.border_max_x, sc.render.border_min_y, sc.render.border_max_y = b
+    return [math.floor(b[0] * W), H - math.ceil(b[3] * H)]
 meta = json.load(open(os.path.join(OUT, 'meta.json'))) if os.path.exists(os.path.join(OUT, 'meta.json')) else {}
 season = SEASONS[0]                    # one season per run (each builds its own yard)
 M = yard.build_yard(int(ARGS.get('house', 3))); yard.apply_season(M, season)       # house=0: the yard without one (it's its own layer)
@@ -80,7 +91,7 @@ yard_objs = set(o.name for o in bpy.data.objects)
 bpy.context.view_layer.update()
 sc.render.resolution_x, sc.render.resolution_y = W, H
 meta.update(size=[W, H], spot=px(SPOT), cam={'y': cam.location.y, 'z': cam.location.z, 'pitch': 0.5, 'f': H * cam.data.lens / cam.data.sensor_height},
-            glows=[px(p) for p in ((-2.3, -0.15, 1.24), (0.25, -0.15, 1.24), (-1.2, -0.25, 1.5), (-0.1, -0.4, 1.72), (2.66, -1.3, 1.68), (-5.6, -0.4, 2.12))])
+            glows=[px(p) + [r] for p, r in (((2.66, -1.3, 1.68), 18), ((-5.6, -0.4, 2.12), 34))])         # the mailbox star, the lamp post (each house has its own)
 meta.setdefault('variants', [])
 
 if 'bg' in PARTS:
@@ -106,16 +117,6 @@ if 'pk' in PARTS:
         if o.name in yard_objs and o.type == 'MESH' and not o.name.startswith('ground') and (o.matrix_world.translation.xy - SPOT.xy).length < 2.0: o.hide_render = True
     c = prim('cyl', 'catcher', None, (SPOT.x, SPOT.y, 0.001), (1.6, 1.6, 0.001), vertices=48); c.is_shadow_catcher = True
     sc.render.film_transparent = True; bpy.context.view_layer.update()
-    def border(lo, hi):
-        xs, ys = [], []
-        for x in (lo.x, hi.x):
-            for y in (lo.y, hi.y):
-                for z in (lo.z, hi.z):
-                    v = world_to_camera_view(sc, cam, Vector((x, y, z))); xs.append(v.x); ys.append(v.y)
-        b = (min(xs), max(xs), min(ys), max(ys))
-        sc.render.use_border = True; sc.render.use_crop_to_border = True
-        sc.render.border_min_x, sc.render.border_max_x, sc.render.border_min_y, sc.render.border_max_y = b
-        return [math.floor(b[0] * W), H - math.ceil(b[3] * H)]
     HEAD = {'side': -122, 'q': -150, 'front': -168, 'sit': -138, 'toward': -178, 'away': 2, 'play': -120}
     Q, PI = math.pi / 2, math.pi
     def cyc(name, n, **kw):          # n frames of a pose; callables get the frame number
@@ -163,5 +164,70 @@ if 'pk' in PARTS:
             if o.name.startswith('dd_'): bpy.data.objects.remove(o, do_unlink=True)
         meta.setdefault('pk_tods', [])
         if tod not in meta['pk_tods']: meta['pk_tods'].append(tod)
+        json.dump(meta, open(os.path.join(OUT, 'meta.json'), 'w'))
+if 'house' in PARTS:
+    # the house as a layer of its own: only the house shows; everything else in the yard cuts it where it stands in front
+    # (holdout) but neither shades it nor darkens the snow, and the snow catches only the house's own shadow
+    LV = int(ARGS.get('house', 3)); HO = bpy.data.objects['house']; hset = set([HO] + list(HO.children_recursive))
+    for o in bpy.data.objects:
+        if o.type != 'MESH' or o in hset: continue
+        if o.name.startswith('ground'): o.is_shadow_catcher = True
+        else: o.is_holdout = True; o.visible_shadow = o.visible_diffuse = o.visible_glossy = o.visible_transmission = False
+    sc.render.film_transparent = True; bpy.context.view_layer.update()
+    mk = lambda n: bpy.data.objects[n].matrix_world.translation.copy()
+    pts = [o.matrix_world @ Vector(c) for o in hset if o.type == 'MESH' and not o.hide_render for c in o.bound_box]
+    lo = Vector((min(p.x for p in pts) - 1.4, min(p.y for p in pts) - 1.6, 0)); hi = Vector((max(p.x for p in pts) + 1.6, max(p.y for p in pts), max(p.z for p in pts) + 0.05))   # room round it for its shadow (faded out at the edges)
+    hb = [px(Vector((min(p.x for p in pts), min(p.y for p in pts), 0))), px(Vector((max(p.x for p in pts), min(p.y for p in pts), max(p.z for p in pts))))]
+    glass = [o for o in hset if o.type == 'MESH' and o.name.split('.')[0] in ('w_glass', 'd_glass', 'l_glass')]
+    hm = meta.setdefault('houses', {}).setdefault(str(LV), {})
+    hm.update(door=px(mk('mk_door')), peekAt=px(mk('mk_peek')), ridge=[px(mk('mk_ridgeA')), px(mk('mk_ridgeB'))], box=[hb[0][0], hb[1][1], hb[1][0], hb[0][1]],
+              glows=[px(o.matrix_world.translation) + [{'w_glass': 42, 'd_glass': 20, 'l_glass': 26}[o.name.split('.')[0]]] for o in glass])
+    door_bits = [o for o in hset if o.name.split('.')[0] in ('d_door', 'd_ring', 'd_glass', 'd_knob')]
+    dark = [o for o in hset if o.name.split('.')[0] == 'd_dark']
+    for tod in TODS:
+        look(tod)
+        hm['crop'] = border(lo, hi)
+        render(os.path.join(OUT, f'house{LV}_{season}_{tod}.png'), 16 if QUICK else 64)
+        if season == SEASONS[0] and ARGS.get('peek', '1') == '1':
+            # Parker lying just inside the doorway, his head out: only he and the dark doorway show (the house cuts him)
+            d = os.path.join(OUT, f'peek{LV}_{tod}'); os.makedirs(d, exist_ok=True)
+            for o in door_bits: o.hide_render = True
+            for o in dark: o.hide_render = False
+            hold = [o for o in hset if o.type == 'MESH' and o not in dark and not o.name.startswith('h_in')]
+            for o in hold: o.is_holdout = True
+            grounds = [o for o in bpy.data.objects if o.name.startswith('ground')]
+            for o in grounds: o.is_shadow_catcher = False; o.is_holdout = True          # (the house layer already has the house's shadow)
+            pk_at = mk('mk_peek')
+            hm['peekCrop'] = border(pk_at + Vector((-0.75, -1.1, -pk_at.z)), pk_at + Vector((0.75, 0.2, 1.45)))
+            for face in ('sleep', 'open'):
+                for o in list(bpy.data.objects):
+                    if o.name.startswith('pk_'): bpy.data.objects.remove(o, do_unlink=True)
+                P = parker.build(face, 'smile', tex_dir=TEX)
+                parker.pose(P, lie=1, drop=0.06 if face == 'open' else 0.2, pitch=-0.05 if face == 'open' else 0.25, heading=math.radians(-178), x=pk_at.x, y=pk_at.y, hop=pk_at.z)
+                render(os.path.join(d, f'peek_{face}.png'), 8 if QUICK else 64)
+            for o in list(bpy.data.objects):
+                if o.name.startswith('pk_'): bpy.data.objects.remove(o, do_unlink=True)
+            for o in hold: o.is_holdout = False
+            for o in grounds: o.is_holdout = False; o.is_shadow_catcher = True
+            for o in door_bits: o.hide_render = False
+            for o in dark: o.hide_render = True
+        hm.setdefault('looks', [])
+        if f'{season}_{tod}' not in hm['looks']: hm['looks'].append(f'{season}_{tod}')
+        json.dump(meta, open(os.path.join(OUT, 'meta.json'), 'w'))
+
+if 'puff' in PARTS:
+    # soft puffs of dust for the house going up, lit for each time of day
+    for o in bpy.data.objects:
+        if o.type == 'MESH': o.visible_camera = False
+    sc.render.film_transparent = True
+    meta['puff'] = {'n': 3}
+    for tod in TODS:
+        look(tod); d = os.path.join(OUT, 'pk_' + tod); os.makedirs(d, exist_ok=True)
+        for i in range(3):
+            for o in list(bpy.data.objects):
+                if o.name.startswith('dp_'): bpy.data.objects.remove(o, do_unlink=True)
+            yard.dust_puff(M, SPOT + Vector((0, 0, 0.6)), i)
+            meta['puff']['crop'] = border(SPOT + Vector((-0.8, -0.8, 0.0)), SPOT + Vector((0.8, 0.8, 1.3)))
+            render(os.path.join(d, f'puff{i}.png'), 8 if QUICK else 48)
         json.dump(meta, open(os.path.join(OUT, 'meta.json'), 'w'))
 print('done')

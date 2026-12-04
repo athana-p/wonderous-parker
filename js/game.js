@@ -540,7 +540,7 @@ function parkerDrawing() {
   if (P.noseSnowUntil > TT && !/^parker\.(shake|belly)/.test(key)) key += '|sn';
   return { key, sx, lift };
 }
-function parkerCenter() { if (P.inRoom) return roomParkerCenter(); if (P.mode === 'inhouse') return [DOOR.x, Y(DOOR.d) - 18]; const c3 = parkerCenter3(); if (c3) return c3; const s = depthScale(P.d), lying = isLying(); return [P.x + (lying ? 20 : 4) * P.face * s, Y(P.d) - (lying ? 34 : 64) * s]; }
+function parkerCenter() { if (P.inRoom) return roomParkerCenter(); if (P.mode === 'inhouse') return peekCenter3() || [DOOR.x, Y(DOOR.d) - 18]; const c3 = parkerCenter3(); if (c3) return c3; const s = depthScale(P.d), lying = isLying(); return [P.x + (lying ? 20 : 4) * P.face * s, Y(P.d) - (lying ? 34 : 64) * s]; }
 
 // ---------- particles ----------
 const FX = [];
@@ -577,7 +577,7 @@ function drawScene() {
   if (ROOMV.on) { drawRoom(); drawTransition(); return; }        // indoors (js/room.js)
   const L = LAY, p = L.p, H = V.H;
   ctx.setTransform(cv.width / SCENE_W, 0, 0, cv.width / SCENE_W, 0, 0);
-  if (HOUSEFX.on) finishHouseBuild();             // (the paper house going up piece by piece has no 3D version yet)
+  if (HOUSEFX.on && !ST3.cur) finishHouseBuild();   // (the 3D one goes up in drawBackground3: js/stage3d.js)
   drawBackground3(ctx);                           // the rendered yard (js/stage3d.js), panned by the camera
   ctx.save(); ctx.translate(-CAM3.x, 0);          // everything in the yard pans with it
   drawGlows3(ctx);
@@ -630,7 +630,7 @@ function drawScene() {
       if (grow > 0 && !drawDandy3(ctx, f, grow, sw)) drawSprite(sprite(`prop.dandelion|${f.kind}`), f.x, Y(f.d), { scale: s * lerp(0.2, 1, grow), alpha: Math.min(1, grow * 3), rot: sw });
     } else {
       const s = depthScale(P.d), dr = parkerDrawing(), lying = isLying();
-      if (P.mode === 'inhouse') continue;        // he's indoors (the 3D door doesn't open yet)
+      if (P.mode === 'inhouse') { drawPeek3(ctx, TT < (P.data.peekUntil || 0)); continue; }       // napping inside, his head out of the door
       if ((P.prevLift || 0) > 5 && dr.lift < 1) dustPuff(P.x, Y(P.d));
       P.prevLift = dr.lift;
       const goin = P.mode === 'goin' ? clamp((TT - P.t0) / 0.5) : 0;     // the rendered frames carry their own soft shadow
@@ -1191,7 +1191,7 @@ const GIFTBOX = { x: 168, d: 249 };
 const VIS_SPEED = { cat: 34, squirrel: 70 };
 function birdPerches(near) {
   const h = houseAt(), [a, b] = h.perches[0];
-  const ps = [[a + Math.random() * (b - a), Y(296) - 34, null], [MAILBOX.x - 6, Y(MAILBOX.d) - 128, null], ...[0, 1].map(() => { const d = 100 + Math.random() * 110; return [60 + Math.random() * 280, Y(d), d]; })];
+  const ps = [[a + Math.random() * (b - a), h.perchD != null ? Y(h.perchD) : Y(296) - 34, null], [MAILBOX.x - 6, Y(MAILBOX.d) - 128, null], ...[0, 1].map(() => { const d = 100 + Math.random() * 110; return [60 + Math.random() * 280, Y(d), d]; })];
   if (h.ridgePerch && !HOUSEFX.on) ps.push([...houseRidgePoint(h.level, 0.2 + Math.random() * 0.6), null]);     // the bigger houses' roof ridge
   if (near) for (const sd of [-1, 1, Math.random() < 0.5 ? -1 : 1]) { const d = clamp(near.d + rand([-6, 6]), YD0, YD1), x = clamp(near.x + sd * rand([56, 84]), YX0, YX1); ps.push([x, Y(d), d]); }   // familiar: on the grass near him
   return ps;

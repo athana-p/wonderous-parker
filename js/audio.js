@@ -118,6 +118,18 @@ const SFX = {
     if (!this.ok()) return; const t = this.ctx.currentTime;
     this.noise(t, { dur: 0.07, v: 0.09, type: 'bandpass', f: 2600, q: 1.4, a: 0.004 }); this.tone(520 + (i % 8) * 45, t, { type: 'triangle', a: 0.004, d: 0.12, v: 0.035 });
   },
+  poof() {                           // a big soft puff of dust (a new house going up)
+    if (!this.ok()) return; const t = this.ctx.currentTime;
+    this.noise(t, { dur: 0.45, v: 0.14, type: 'lowpass', f: 900, a: 0.03 }); this.tone(150, t, { type: 'sine', a: 0.01, d: 0.3, v: 0.06, to: 90 });
+  },
+  knock(i = 0) {                     // a little hammer inside the dust: a woody tok
+    if (!this.ok()) return; const t = this.ctx.currentTime;
+    this.noise(t, { dur: 0.04, v: 0.1, type: 'bandpass', f: 1500 + (i % 3) * 200, q: 3, a: 0.001 }); this.tone(330 + (i % 3) * 40, t, { type: 'triangle', a: 0.002, d: 0.08, v: 0.06, to: 280 });
+  },
+  boing() {                          // the new house springing up
+    if (!this.ok()) return; const t = this.ctx.currentTime;
+    this.tone(220, t, { type: 'sine', a: 0.005, d: 0.32, v: 0.08, to: 560 }); this.tone(440, t + 0.05, { type: 'triangle', a: 0.005, d: 0.2, v: 0.03, to: 880 });
+  },
   pat() {                            // a paw patting the yarn: a soft woolly "pff"
     if (!this.ok()) return; const t = this.ctx.currentTime;
     this.noise(t, { dur: 0.09, v: 0.07, type: 'lowpass', f: 700, a: 0.004 }); this.tone(240, t, { a: 0.003, d: 0.07, v: 0.03, to: 160 });

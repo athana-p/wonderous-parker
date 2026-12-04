@@ -8,8 +8,9 @@
 // are farther away (the real camera's perspective, depthScale) and that the view pans (CAM3.x).
 
 const IMG3D = 'img3d/';
-const ST3 = { meta: null, img: {}, pk: {}, cur: null, old: null, fadeT0: 0, skyTop: '#a9b8e0', ready: false };
+const ST3 = { meta: null, img: {}, pk: {}, peek: {}, cur: null, old: null, fadeT0: 0, skyTop: '#a9b8e0', ready: false };
 const CAM3 = { x: 0, goal: 0, min: -200, max: 200, PAR: 0.55, pan: null, holdUntil: 0, back: null };
+const FADE3 = 5;                    // seconds: one time of day turns softly into the next (sky, yard, house, Parker)
 const PAN3 = { slop: 8, hold: 3 };          // a finger moved this many px is a drag, not a tap; after a drag the view waits this many seconds, then slides back to him
 let PX3 = 1.95;                     // picture px per scene unit (the picture's 780 px of one screen = 400 units); set from meta
 
@@ -31,6 +32,7 @@ async function stage3dInit() {
   ST3.meta = await (await fetch(IMG3D + 'meta.json')).json();
   PX3 = ST3.meta.size[0] / 2 / SCENE_W;
   const spot = ST3.meta.spot; SPOT_D_SCENE = (ST3.meta.size[1] - spot[1]) / PX3; SPOT_D3 = depth3(SPOT_D_SCENE);
+  layoutHouses3();
   ST3.ready = true; stage3dLook();
 }
 const lookName3 = () => `${WX && (WX.look === 'snow' || WX.season === 'winter') ? 'winter' : 'spring'}_${TOD || 'day'}`;
@@ -39,14 +41,17 @@ async function stage3dLook() {
   if (!ST3.ready || !WX || !TOD) return;
   const key = lookName3(), tod = TOD; if (ST3.cur && ST3.cur.key === key) return;
   if (ST3.loading === key) return; ST3.loading = key;
-  if (!ST3.img[key]) { const [far, near] = await Promise.all([load3(`${key}_far.webp`), load3(`${key}_near.webp`)]); ST3.img[key] = { key, far, near, sky: skyTopOf(far) }; }
+  if (!ST3.img[key]) { const [far, near] = await Promise.all([load3(`${key}_far.webp`), load3(`${key}_near.webp`)]); ST3.img[key] = { key, far, near, sky: skyTopOf(far), house: {} }; }
   if (!ST3.pk[tod]) {
-    const set = {}, names = Object.keys(ST3.meta.pk.frames);
-    await Promise.all([...names.map(n => load3(`pk_${tod}/pk_${n}.webp`).then(i => { set[n] = i; })), load3(`pk_${tod}/dandy.webp`).then(i => { set.dandy = i; })]);
+    const set = {}, names = Object.keys(ST3.meta.pk.frames), puffs = [...Array((ST3.meta.puff || {}).n || 0).keys()];
+    await Promise.all([...names.map(n => load3(`pk_${tod}/pk_${n}.webp`).then(i => { set[n] = i; })), load3(`pk_${tod}/dandy.webp`).then(i => { set.dandy = i; }),
+      ...puffs.map(i => load3(`pk_${tod}/puff${i}.webp`).then(im => { set['puff' + i] = im; }))]);
     ST3.pk[tod] = set;
   }
+  await loadHouses3(key, tod);
   if (ST3.loading !== key) return;
-  ST3.loading = null; ST3.old = ST3.cur; ST3.cur = ST3.img[key]; ST3.pkSet = ST3.pk[tod]; ST3.fadeT0 = TT;
+  ST3.loading = null; ST3.old = ST3.cur; ST3.cur = ST3.img[key]; ST3.fadeT0 = TT;
+  ST3.pkOld = ST3.pkSet !== ST3.pk[tod] ? ST3.pkSet : null; ST3.todOld = ST3.tod; ST3.pkSet = ST3.pk[tod]; ST3.tod = tod;
 }
 function skyTopOf(img) {            // the colour at the very top of the sky, to fill a phone taller than the picture
   if (!img) return '#a9b8e0';
@@ -88,20 +93,30 @@ function drawYard3(ctx, set, alpha) {
   if (top > 0) { ctx.fillStyle = set.sky; ctx.fillRect(0, 0, SCENE_W, top + 2); }
   if (set.far) ctx.drawImage(set.far, -200 - CAM3.x * CAM3.PAR, top, w, h);
   ctx.drawImage(set.near, -200 - CAM3.x, top, w, h);
+  if (!HOUSEFX.on) drawHouse3(ctx, set, houseLevel());          // (while a new one goes up, drawHouseBuild3 draws it)
   ctx.restore();
 }
+// how far the change to a new time of day has got (1 = done)
+function fade3() { return ST3.old ? clamp((TT - ST3.fadeT0) / FADE3) : 1; }
 function drawBackground3(ctx) {
   if (!ST3.cur) { ctx.fillStyle = '#b9c2e6'; ctx.fillRect(0, 0, SCENE_W, V.H); return; }
-  const fade = ST3.old ? clamp((TT - ST3.fadeT0) / 1.2) : 1;
-  if (ST3.old && fade < 1) drawYard3(ctx, ST3.old, 1); else ST3.old = null;
-  drawYard3(ctx, ST3.cur, fade);
+  const fade = fade3();
+  if (ST3.old && fade < 1) {
+    // the old look, then the new one put together on its own and faded in whole (layer by layer, the house would go see-through)
+    drawYard3(ctx, ST3.old, 1);
+    if (!ST3.buf || ST3.buf.width !== cv.width || ST3.buf.height !== cv.height) { ST3.buf = document.createElement('canvas'); ST3.buf.width = cv.width; ST3.buf.height = cv.height; }
+    const b = ST3.buf.getContext('2d'); b.setTransform(1, 0, 0, 1, 0, 0); b.clearRect(0, 0, cv.width, cv.height); b.setTransform(ctx.getTransform());
+    drawYard3(b, ST3.cur, 1);
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = fade; ctx.drawImage(ST3.buf, 0, 0); ctx.restore();
+  } else { ST3.old = null; ST3.pkOld = null; ST3.todOld = null; ST3.buf = null; drawYard3(ctx, ST3.cur, 1); }
+  if (HOUSEFX.on) drawHouseBuild3(ctx);
 }
 // warm breathing glows on the windows, door and lamps (dusk and night; faint in the morning)
 function drawGlows3(ctx) {
   const k = { morning: 0.3, day: 0, dusk: 0.9, night: 1 }[TOD] || 0; if (!k || !ST3.meta) return;
-  const top = V.H - ST3.meta.size[1] / PX3;
-  ST3.meta.glows.forEach(([x, y], i) => {
-    const r = [42, 42, 34, 26, 18, 34][i] || 30, br = 0.32 * k * (1 + 0.12 * Math.sin(TT * 1.6 + i));
+  const top = V.H - ST3.meta.size[1] / PX3, h = !HOUSEFX.on || HOUSEFX.popped ? HOUSE3[houseLevel()] : null;
+  [...ST3.meta.glows, ...((h && h.glows) || [])].forEach(([x, y, r = 30], i) => {
+    const br = 0.32 * k * (1 + 0.12 * Math.sin(TT * 1.6 + i));
     ART.draw('fx.glow', ctx, x / PX3 - 200, top + y / PX3, r, '255,206,140', br);
   });
 }
@@ -166,9 +181,11 @@ function drawParker3(ctx, dr, alpha = 1, scaleMul = 1) {
   const s = depthScale(P.d) * scaleMul, c = ST3.meta.pk.crop, spot = ST3.meta.spot;
   const ax = (spot[0] - c[0]) / PX3 * s, ay = (spot[1] - c[1]) / PX3 * s, w = img.width / PX3 * s, h = img.height / PX3 * s;
   ST3.last = { n: set[fr.n] ? fr.n : 'idle0', flip: fr.flip, s, lift: dr.lift };
-  ctx.save(); ctx.globalAlpha = alpha; ctx.translate(P.x, Y(P.d) - dr.lift);
+  const old = ST3.pkOld && (ST3.pkOld[fr.n] || ST3.pkOld.idle0), f = old ? fade3() : 1;
+  ctx.save(); ctx.translate(P.x, Y(P.d) - dr.lift);
   if (fr.flip) ctx.scale(-1, 1);
-  ctx.drawImage(img, -ax, -ay, w, h); ctx.restore();
+  if (old && f < 1) { ctx.globalAlpha = alpha; ctx.drawImage(old, -ax, -ay, w, h); }        // lit the old way, the new light fading in over it
+  ctx.globalAlpha = alpha * f; ctx.drawImage(img, -ax, -ay, w, h); ctx.restore();
   return true;
 }
 // a rendered dandelion (the fluffy puffs are still the paper ones for now)
@@ -176,8 +193,147 @@ function drawDandy3(ctx, f, grow, sw) {
   const img = ST3.pkSet && ST3.pkSet.dandy; if (!img || f.kind === 'puff') return false;
   const s = depthScale(f.d) * (0.2 + 0.8 * grow), c = ST3.meta.dandy.crop, spot = ST3.meta.spot;
   const ax = (spot[0] - c[0]) / PX3 * s, ay = (spot[1] - c[1]) / PX3 * s;
-  ctx.save(); ctx.globalAlpha = Math.min(1, grow * 3); ctx.translate(f.x, Y(f.d)); ctx.rotate(sw); ctx.drawImage(img, -ax, -ay, img.width / PX3 * s, img.height / PX3 * s); ctx.restore();
+  const old = ST3.pkOld && ST3.pkOld.dandy, k = old ? fade3() : 1, a = Math.min(1, grow * 3), w = img.width / PX3 * s, h = img.height / PX3 * s;
+  ctx.save(); ctx.translate(f.x, Y(f.d)); ctx.rotate(sw);
+  if (old && k < 1) { ctx.globalAlpha = a; ctx.drawImage(old, -ax, -ay, w, h); }
+  ctx.globalAlpha = a * k; ctx.drawImage(img, -ax, -ay, w, h); ctx.restore();
   return true;
+}
+
+// ---------- the house: a layer of its own over the yard (render_variants.py parts=house), one picture per look ----------
+// HOUSE3[level] = the house's numbers from meta.json, in picture px: crop (top-left of its picture), box (its outline:
+// left, top, right, base), door (the snow in front of it), peekAt / peekCrop (Parker peeking out), ridge, glows
+const HOUSE3 = {};
+const px2x = p => p / PX3 - 200, px2d = p => (ST3.meta.size[1] - p) / PX3, px2y = p => V.H - px2d(p);
+async function loadHouses3(key, tod) {
+  const set = ST3.img[key], lv = houseLevel(), want = [lv, lv + 1].filter(l => l <= HOUSE_MAX && HOUSE3[l]);     // this one and the next (ready for an upgrade)
+  await Promise.all(want.map(async l => {
+    if (!set.house[l]) set.house[l] = await load3(`house${l}_${key}.webp`);
+    const pk = `${l}_${tod}`;
+    if (!ST3.peek[pk]) { const [open, sleep] = await Promise.all([load3(`peek${l}_${tod}/peek_open.webp`), load3(`peek${l}_${tod}/peek_sleep.webp`)]); ST3.peek[pk] = { open, sleep }; }
+  }));
+}
+// draw a house's picture; sx, sy squash and stretch it about the middle of its base (the upgrade's pop)
+function drawHouse3(ctx, set, lv, sx = 1, sy = 1, alpha = 1) {
+  const img = set && set.house && set.house[lv], m = HOUSE3[lv]; if (!img || !m || alpha <= 0) return;
+  const top = V.H - ST3.meta.size[1] / PX3, c = m.crop, bx = (m.box[0] + m.box[2]) / 2 / PX3 - 200 - CAM3.x, by = top + m.box[3] / PX3;
+  ctx.save(); ctx.globalAlpha *= alpha;
+  if (sx !== 1 || sy !== 1) { ctx.translate(bx, by); ctx.scale(sx, sy); ctx.translate(-bx, -by); }
+  ctx.drawImage(img, c[0] / PX3 - 200 - CAM3.x, top + c[1] / PX3, img.width / PX3, img.height / PX3);
+  ctx.restore();
+}
+// Parker napping just inside his door, his head out (awake: peeking at you; otherwise eyes shut)
+function drawPeek3(ctx, awake) {
+  const lv = houseLevel(), m = HOUSE3[lv], pick = tod => { const st = tod && ST3.peek[`${lv}_${tod}`]; return st && (awake ? st.open : st.sleep); };
+  const img = pick(ST3.tod || TOD), old = ST3.todOld ? pick(ST3.todOld) : null, k = old ? fade3() : 1; if (!img || !m) return false;
+  const breath = awake ? 0 : 0.6 * Math.sin(TT * 2.1);                        // a slow breath while he sleeps
+  const at = im => ctx.drawImage(im, px2x(m.peekCrop[0]), px2y(m.peekCrop[1]) - breath, im.width / PX3, im.height / PX3 + breath);
+  ctx.save(); if (old && k < 1) at(old); ctx.globalAlpha *= k; at(img); ctx.restore();
+  return true;
+}
+function peekCenter3() { const m = HOUSE3[houseLevel()]; return m ? [px2x(m.peekAt[0]), px2y(m.peekAt[1]) - 24] : null; }
+
+// the house's places, worked out from where it stands in the picture (the door, its outline); applied by applyHouse
+function layoutHouses3() {
+  const MH = ST3.meta.houses || {};
+  for (const lv of [1, 2, 3]) {
+    const m = MH[lv]; if (!m) continue; HOUSE3[lv] = m;
+    const dx = px2x(m.door[0]), dd = px2d(m.door[1]), x0 = px2x(m.box[0]), x1 = px2x(m.box[2]), base = px2d(m.box[3]), tall = (m.box[3] - m.box[1]) / PX3;
+    Object.assign(HOUSES[lv], {
+      door: { x: dx, d: dd }, baseD: base,
+      shelter: [dx + (lv === 1 ? 62 : 44), dd - 4],        // out of the rain, just beside the door
+      shade: [x1 + 24, base - 22], bed: [dx - 34, dd - 8], giftbox: { x: x1 - 20, d: base - 16 },
+      bowl: [193, 279], eat: [160, 272], lamp: { x: -137, d: 300, post: true },
+      stones: [], path: dx, porch: [dx - 26, dx + 26],
+      tap: [x0, x1, tall, 6], perches: [[x0 + 10, x0 + 36]], perchD: base - 4, ridgePerch: true, top: V.H - base - tall,
+      tour: [[x0 - 18, base - 16, 1, 'sniff'], [dx, dd - 4, 1, 'look'], [(dx + x1) / 2 + 20, base - 18, 1, 'look'], [x1 + 24, base - 14, -1, 'sniff']],
+    });
+  }
+  applyHouse(houseLevel());
+}
+// the paper house's helpers, pointed at the rendered houses
+{
+  const paperApply = applyHouse;
+  applyHouse = function (lv) { paperApply(lv); const h = houseAt(lv); if (h.baseD) HOUSE.d = h.baseD; };
+  houseRidgePoint = function (lv, u) {
+    const m = HOUSE3[lv]; if (!m) return [200, Y(300)];
+    return [px2x(lerp(m.ridge[0][0], m.ridge[1][0], u)), px2y(lerp(m.ridge[0][1], m.ridge[1][1], u)) - 3];
+  };
+  roofY = function (x) {                         // far rain lands on the roof: across the house's outline, its top edge
+    const m = HOUSE3[houseLevel()]; if (!m || x < px2x(m.box[0]) || x > px2x(m.box[2])) return null;
+    return px2y(m.box[1]) + 6;
+  };
+}
+
+// ---------- a new house: a puff of dust swallows the old one, a few knocks inside, and the new one pops up ----------
+const HB3 = { poof: 0.35, pop: 2.7, settle: 0.6, after: 1.2 };       // seconds
+function startHouseBuild3(from, to) {
+  const A = HOUSE3[from], B = HOUSE3[to], r = rng(900 + to);
+  const x0 = Math.min(A.box[0], B.box[0]), x1 = Math.max(A.box[2], B.box[2]), y0 = Math.min(A.box[1], B.box[1]), y1 = Math.max(A.box[3], B.box[3]);
+  const N = 18, puffs = [...Array(N)].map((_, i) => {             // three rows, bottom to top, the top one narrower
+    const row = i % 3, u = (Math.floor(i / 3) + 0.5) / (N / 3), w = [1, 0.9, 0.6][row];
+    return { x: lerp(x0, x1, 0.5 + (u - 0.5) * w + (r() - 0.5) * 0.06), y: lerp(y1, y0, [0.1, 0.45, 0.78][row] + (r() - 0.5) * 0.08),
+      s: [1.15, 1.05, 0.9][row] * (0.85 + r() * 0.3), k: i % 3, ph: r() * 6.3, delay: r() * 0.18, out: (u - 0.5) * 2 };
+  });
+  Object.assign(HOUSEFX, { popped: false, events: {}, puffs: puffs.sort((a, b) => a.y - b.y) });       // (lower puffs drawn last, in front)
+  const lv = to, key = ST3.cur && ST3.cur.key; if (key) loadHouses3(key, TOD);        // (normally there already)
+}
+function popScale3(v) {            // squash and stretch as it lands: up tall, a little squash, settle
+  const K = [[0, 0.55, 0], [0.16, 0.9, 1.16], [0.3, 1.08, 0.9], [0.44, 0.97, 1.04], [0.58, 1, 1]];
+  if (v >= 0.58) return [1, 1];
+  for (let i = 1; i < K.length; i++) if (v <= K[i][0]) { const a = K[i - 1], b = K[i], u = smooth((v - a[0]) / (b[0] - a[0])); return [lerp(a[1], b[1], u), lerp(a[2], b[2], u)]; }
+  return [1, 1];
+}
+function drawHouseBuild3(ctx) {
+  const set = ST3.cur, F = HOUSEFX, E = F.events, top = V.H - ST3.meta.size[1] / PX3;
+  if (!F.puffs) startHouseBuild3(F.from, F.to);
+  let t = TT - F.t0;
+  if (t > HB3.pop && !(set && set.house[F.to])) { F.t0 = TT - HB3.pop; t = HB3.pop; }      // the new picture isn't here yet: keep knocking
+  const once = (k, fn) => { if (!E[k]) { E[k] = true; fn(); } };
+  // the old house: a little squash, then gone into the dust
+  if (t < 0.9) { const u = clamp(t / HB3.poof), q = Math.sin(Math.PI * u) * 0.08; drawHouse3(ctx, set, F.from, 1 + q * 0.6, 1 - q, t < 0.5 ? 1 : 1 - (t - 0.5) / 0.4); }
+  if (t >= HB3.poof) once('poof', () => SFX.poof());
+  [0.95, 1.3, 1.62, 1.98, 2.3].forEach((k, i) => { if (t >= k) once('k' + i, () => { SFX.knock(i); const p = F.puffs[(i * 4 + 2) % F.puffs.length];
+    fx({ type: 'spr', key: `fx.confetti|${['#c99d74', '#f5c04a', '#e2a679'][i % 3]}`, x: px2x(p.x) + (i % 2 ? 14 : -14), y: top + p.y / PX3 - 16, vx: (i % 2 ? 40 : -40), vy: -70, g: 160, rot: 0, vr: 6, life: 0.7 }); }); });
+  // the dust: puffs swell, churn while the knocking goes on, then scatter and fade as it pops
+  const pk = ST3.pkSet, s0 = depthScale(px2d((HOUSE3[F.to] || HOUSE3[F.from]).box[3])) * 1.3, c = ST3.meta.puff && ST3.meta.puff.crop;
+  if (pk && c) for (const p of F.puffs) {
+    const img = pk['puff' + p.k]; if (!img) continue;
+    const a = t - HB3.poof - p.delay; if (a < 0) continue;
+    const grow = a < 0.4 ? 1 - (1 - a / 0.4) ** 3 : 1, v = t - HB3.pop, gone = v > 0 ? clamp(v / 0.5) : 0;
+    const sc = s0 * p.s * (0.3 + 0.7 * grow) * (1 + 0.06 * Math.sin(TT * 5 + p.ph)) * (1 + 0.35 * gone), alpha = 1 - gone * gone;
+    const x = px2x(p.x) - CAM3.x + Math.sin(TT * 3 + p.ph) * 3 + p.out * 60 * gone, y = top + p.y / PX3 + Math.cos(TT * 2.6 + p.ph) * 2 - 14 * gone;
+    const w = img.width / PX3 * sc, h = img.height / PX3 * sc;
+    ctx.save(); ctx.globalAlpha = alpha; ctx.drawImage(img, x - w / 2, y - h * 0.62, w, h); ctx.restore();
+  }
+  // the new one pops up out of the dust (in front of it, as the dust scatters)
+  if (t >= HB3.pop) {
+    once('pop', () => { F.popped = true; SFX.boing(); });
+    const [sx, sy] = popScale3(t - HB3.pop); drawHouse3(ctx, set, F.to, sx, sy);
+  }
+  if (t > HB3.pop + 0.5) once('glow', () => {            // done: a warm glow, a music-box phrase, a few hearts (as before)
+    SFX.gift(true); const m = HOUSE3[F.to], cx = px2x((m.box[0] + m.box[2]) / 2), cy = top + (m.box[1] + m.box[3]) / 2 / PX3;
+    fx({ type: 'glow', x: cx, y: cy, life: 1.6, r: 150, rgb: '255,236,170' });
+    for (let i = 0; i < 4; i++) fx({ type: 'spr', key: 'fx.heart', x: cx - 60 + i * 40, y: cy - 30, vy: -30, delay: i * 0.15, sway: i, life: 1.4 });
+  });
+  if (t > HB3.pop + HB3.settle + HB3.after) finishHouseBuild();
+}
+{
+  const paperStart = startHouseBuild;
+  startHouseBuild = function (from, to) {                // the paper pieces aren't needed: build the 3D way
+    if (!HOUSE3[from] || !HOUSE3[to]) return paperStart(from, to);
+    if (ROOMV.on) leaveRoomNow();
+    if (VIS.on && VIS.kind === 'sparrow') visitorLeave();
+    if (LAY) LAY.old = null;
+    applyHouse(to); tidyField();
+    Object.assign(HOUSEFX, { on: true, from, to, t0: TT, look: null, puffs: null, popped: false, events: {}, old: [], new: [] });
+    startHouseBuild3(from, to);
+    if (!P.present) return;
+    if (P.mode === 'inhouse' || P.mode === 'goin') { P.x = 280; P.d = 190; P.face = -1; setMode('expect', 99); return; }
+    if (/sleep|nap/.test(P.mode)) return;
+    if (P.hold) dropHeld();
+    goTo(clamp(P.x, 250, 360), clamp(P.d, 170, 220), () => faceThen(-1, () => setMode('expect', 99)));
+  };
 }
 
 // ---------- where things are in the rendered yard (scene units; see the README for how they were measured) ----------

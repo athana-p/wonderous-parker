@@ -104,15 +104,26 @@ function collect(f) {
 // ---------- Parker ----------
 const P = { x: 230, d: 205, face: -1, mode: 'sit', t0: 0, until: 6, data: {}, lastReact: null, blinkAt: 2, present: true, pack: false, hold: null, want: null };
 const rand = ([a, b]) => a + Math.random() * (b - a);
+// what he may keep in his mouth while doing what: anything else (a belly rub, a nap, a visitor…) and he lets go first,
+// or a fetch cut short left the ball in his mouth for good (user, 2026-12-04)
+const CARRY_OK = { ball: /^(fetch|pickup|trot|turn|present)$/, twig: /^(sniff|trot|turn|twigput)$/ };
 function setMode(mode, dur, data = {}) {
+  if (P.hold && CARRY_OK[P.hold] && !CARRY_OK[P.hold].test(mode)) letGo();
   if (/^(sleep|nap|inhouse)$/.test(P.mode) && !/^(sleep|nap|inhouse|stir)$/.test(mode)) for (let i = FX.length - 1; i >= 0; i--) if (FX[i].key === 'fx.z') FX.splice(i, 1);   // awake: the Zs still floating up go too
   P.mode = mode; P.t0 = TT; P.until = dur == null ? Infinity : TT + dur; P.data = data;
+}
+function letGo() {
+  if (P.hold === 'ball') {               // the ball goes down on the snow in front of him, where he is
+    const s = depthScale(P.d); S.toyPos.ball = { x: clamp(P.x + 44 * P.face * s, ...BALL_X), d: clamp(P.d - 8, ...BALL_D) };
+    BALL.z = BALL.vx = BALL.vd = BALL.vz = 0; FETCH.follow = false; writeSave(S);
+  }
+  P.hold = null;                          // (the snowman's twig: he'll fetch another when he thinks of it again)
 }
 // (a missing or broken weight is skipped, so one bad entry can never leave him stuck doing the first thing on the list)
 function pickWeighted(w) { const ks = Object.keys(w).filter(k => Number.isFinite(w[k]) && w[k] > 0); let s = ks.reduce((a, k) => a + w[k], 0) * Math.random(); for (const k of ks) { s -= w[k]; if (s <= 0) return k; } return ks[0] || Object.keys(w)[0]; }
 function randomSpot() {
   for (let i = 0; i < 30; i++) { const x = YX0 + Math.random() * (YX1 - YX0), d = YD0 + Math.random() * (YD1 - YD0); if (Math.abs(x - P.x) > 50) return [x, d]; }
-  return [200, 150];
+  return [200, (YD0 + YD1) / 2];
 }
 const BED = [70, 226];
 function pickNext() {

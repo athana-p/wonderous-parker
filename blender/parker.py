@@ -55,6 +55,10 @@ def paint_face(path, face, mouth, eyes, nose):
             elif face == 'sleepy':                           # heavy lids: a flat top line and a little dark below it
                 ell(dr, ex, ez - 0.012, 0.03, 0.017, ink); dr.rectangle([P(ex - 0.04, ez + 0.02)[0], P(ex - 0.04, ez + 0.02)[1], P(ex + 0.04, ez - 0.006)[0], P(ex + 0.04, ez - 0.006)[1]], fill=(0, 0, 0, 0))
                 dr.line([P(ex - 0.036, ez - 0.004), P(ex + 0.036, ez - 0.004)], fill=ink, width=int(L(0.011)))
+            elif face == 'flat':                             # "-_-": frozen stiff in new clothes, a few gloomy lines on his brow
+                dr.line([P(ex - 0.03, ez), P(ex + 0.03, ez)], fill=ink, width=int(L(0.011)))
+                if ex > 0:
+                    for k in (-1, 0, 1): dr.line([P(ex + 0.03 + k * 0.022, ez + 0.2 + (k == 0) * 0.01), P(ex + 0.03 + k * 0.022, ez + 0.14)], fill=(122, 138, 176, 255), width=int(L(0.008)))
             else: arc(dr, ex, ez + 0.012, 0.034, 25, 155, 0.011, ink)
     nx, nz = nose; top = nz - 0.024; mid = top - 0.018
     if mouth == 'yawn':                                     # a great big yawn: a tall dark oval, the tongue curled at the bottom

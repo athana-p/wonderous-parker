@@ -8,7 +8,7 @@
 // are farther away (the real camera's perspective, depthScale) and that the view pans (CAM3.x).
 
 const IMG3D = 'img3d/';
-const ST3 = { meta: null, img: {}, pk: {}, peek: {}, cur: null, old: null, fadeT0: 0, skyTop: '#a9b8e0', ready: false };
+const ST3 = { meta: null, img: {}, pk: {}, peek: {}, fit: {}, cur: null, old: null, fadeT0: 0, skyTop: '#a9b8e0', ready: false };
 const CAM3 = { x: 0, goal: 0, min: -200, max: 200, PAR: 0.55, pan: null, holdUntil: 0, back: null };
 const FADE3 = 5;                    // seconds: one time of day turns softly into the next (sky, yard, house, Parker)
 const PAN3 = { slop: 8, hold: 3 };          // a finger moved this many px is a drag, not a tap; after a drag the view waits this many seconds, then slides back to him
@@ -167,7 +167,8 @@ function parkerFrame3(dr) {
   if (base === 'nosepush') return { n: 'nosepush' + alt(2, 4), flip };
   if (base === 'sniff') return { n: 'sniff' + alt(2, 4), flip };
   if (base === 'look') return { n: 'look' + (parts[1] === '1' ? 1 : 0), flip };
-  return { n: blink ? 'blink' : 'idle' + alt(4, 6), flip };              // standing (and the moves still to come: stiff, sill)
+  if (base === 'stiff') return { n: 'stiff', flip, shiver: Math.floor(TT * 6) % 2 ? 0.7 : -0.7 };     // frozen stiff in new clothes, trembling
+  return { n: blink ? 'blink' : 'idle' + alt(4, 6), flip };              // standing (and the move still to come: sill)
 }
 // where a point of the current frame is in the yard (anchors are measured on the renders: blender/render_variants.py)
 function anchor3(which) {
@@ -259,11 +260,23 @@ function drawParker3(ctx, dr, alpha = 1, scaleMul = 1) {
   const ax = (spot[0] - c[0]) / PX3 * s, ay = (spot[1] - c[1]) / PX3 * s, w = img.width / PX3 * s, h = img.height / PX3 * s;
   ST3.last = { n: set[fr.n] ? fr.n : 'idle0', flip: fr.flip, s, lift: dr.lift };
   const old = ST3.pkOld && (ST3.pkOld[fr.n] || ST3.pkOld.idle0), f = old ? fade3() : 1;
-  ctx.save(); ctx.translate(P.x, Y(P.d) - dr.lift);
+  const n = ST3.last.n, fit = S.wardrobe && S.wardrobe.on, fs = fit && fitSet3(fit, ST3.tod), fsOld = fit && old && fitSet3(fit, ST3.todOld);
+  ctx.save(); ctx.translate(P.x + (fr.shiver || 0) * s, Y(P.d) - dr.lift);
   if (fr.flip) ctx.scale(-1, 1);
-  if (old && f < 1) { ctx.globalAlpha = alpha; ctx.drawImage(old, -ax, -ay, w, h); }        // lit the old way, the new light fading in over it
-  ctx.globalAlpha = alpha * f; ctx.drawImage(img, -ax, -ay, w, h); ctx.restore();
+  if (old && f < 1) { ctx.globalAlpha = alpha; ctx.drawImage(old, -ax, -ay, w, h); if (fsOld && fsOld[n]) ctx.drawImage(fsOld[n], -ax, -ay, w, h); }   // lit the old way, the new light fading in over it
+  ctx.globalAlpha = alpha * f; ctx.drawImage(img, -ax, -ay, w, h);
+  if (fs && fs[n]) ctx.drawImage(fs[n], -ax, -ay, w, h);                   // his clothes, over him
+  ctx.restore();
   return true;
+}
+// his clothes (render_variants.py layer=1): for each of his frames, the outfit and the harness over it, cut where he hides
+// them; the set for an outfit and time of day loads the first time it's wanted (until then he's drawn without it)
+function fitSet3(fit, tod) {
+  const F = ST3.meta && ST3.meta.fits && ST3.meta.fits[fit]; if (!F || !tod) return null;
+  const k = tod + '/' + fit; if (k in ST3.fit) return ST3.fit[k];
+  ST3.fit[k] = null; const set = {};
+  Promise.all(Object.keys(F).map(n => load3(`pk_${tod}/fit_${fit}/${n}.webp`).then(i => { if (i) set[n] = i; }))).then(() => { ST3.fit[k] = set; });
+  return null;
 }
 // a rendered dandelion (the fluffy puffs are still the paper ones for now)
 function drawDandy3(ctx, f, grow, sw) {

@@ -9,9 +9,10 @@ import bpy
 from mathutils import Vector
 from bpy_extras.object_utils import world_to_camera_view
 from lib import *
-import yard, parker
+import yard, parker, outfits
 
 OUT = sys.argv[1]; ARGS = dict(a.split('=') for a in sys.argv[2:] if '=' in a); QUICK = 'quick' in sys.argv[2:]
+LAYER = ARGS.get('layer') == '1' and bool(ARGS.get('fit') or ARGS.get('fits'))
 SEASONS = ARGS.get('seasons', 'winter').split(','); TODS = ARGS.get('tods', 'morning,day,dusk,night').split(','); PARTS = ARGS.get('parts', 'bg,pk').split(',')
 TEX = os.environ.get('TEX_DIR') or tempfile.mkdtemp()
 os.makedirs(OUT, exist_ok=True)
@@ -139,6 +140,7 @@ if 'pk' in PARTS:
             ('sleepy', 'smile', cyc('sitsleepy', 1, sit=1, pitch=0.14, heading=HEAD['sit'])),
             ('sleepy', 'open', cyc('flat', 2, lie=1, splay=1, drop=lambda i: 0.24 - 0.015 * i, pitch=0.3, heading=HEAD['q'])),
             ('sleep', 'yawn', cyc('yawn', 1, sit=1, pitch=-0.25, heading=-150)),
+            ('flat', 'smile', cyc('stiff', 1, ears=0.5, pitch=0.12, drop=0.03, splay=0.12, heading=HEAD['q'], yaw=-0.2)),     # frozen stiff in new clothes
             ('squint', 'open', cyc('shake', 2, twist=lambda i: 0.35 if i == 0 else -0.35, tilt=lambda i: 0.3 if i == 0 else -0.3, ears=0.45, heading=HEAD['front'])),
             ('squint', 'smile', cyc('tug', 2, lean=lambda i: -0.08 + 0.03 * i, bow=0.45, pitch=0.2, tilt=lambda i: 0.12 if i == 0 else -0.12, heading=-108)),
             ('happy', 'smile', cyc('nosepush', 2, pitch=lambda i: 0.72 - 0.1 * i, lean=lambda i: 0.06 + 0.03 * i, drop=0.04, wag=lambda i: Q + i * PI, heading=-122))]
@@ -155,23 +157,32 @@ if 'pk' in PARTS:
             rim = bpy.data.objects.new('rimL', rl); link(rim); rim.location = SPOT + Vector((-0.6, 3.2, 1.5))
         rim.data.energy = {'dusk': 90, 'night': 130}.get(tod, 0)
         meta['pk']['crop'] = border(SPOT + Vector((-0.95, -0.75, 0)), SPOT + Vector((0.95, 0.75, 1.35)))
-        for face, mouth, frames in sets:
-            if QUICK and face != 'open': continue
-            if ARGS.get('frames') and not any(n in ARGS['frames'].split(',') for n, _ in frames): continue
-            for o in list(bpy.data.objects):
-                if o.name.startswith('pk_'): bpy.data.objects.remove(o, do_unlink=True)
-            P = parker.build(face, mouth, tex_dir=TEX)
-            for name, kw in frames:
-                if QUICK and name not in ('walk0', 'idle0', 'walkf0', 'belly0'): continue
-                if ARGS.get('frames') and name not in ARGS['frames'].split(','): continue          # frames=sit0,lie0: only these
-                kw = dict(kw); kw['heading'] = math.radians(kw['heading']); parker.pose(P, x=SPOT.x, y=SPOT.y, **kw)
-                render(os.path.join(d, f'pk_{name}.png'), 8 if QUICK else 64); meta['pk']['frames'][name] = 1
-                nose, head = bpy.data.objects['pk_nose'].matrix_world.translation, P['head'].matrix_world.translation
-                meta['pk'].setdefault('anchors', {})[name] = {'mouth': px(nose - Vector((0, 0, 0.07))), 'head': px(head + Vector((0, 0, 0.36)))}
+        for FIT in (ARGS['fits'].split(',') if ARGS.get('fits') else [ARGS.get('fit')]):     # fits=a,b: whole frames in each outfit, OUT/fit_a/pk_{tod}/
+            dd = os.path.join(OUT, 'fit_' + FIT, 'pk_' + tod) if ARGS.get('fits') else d; os.makedirs(dd, exist_ok=True)
+            for face, mouth, frames in sets:
+                if QUICK and face != 'open': continue
+                if ARGS.get('frames') and not any(n in ARGS['frames'].split(',') for n, _ in frames): continue
+                for o in list(bpy.data.objects):
+                    if o.name.startswith('pk_'): bpy.data.objects.remove(o, do_unlink=True)
+                P = parker.build(face, mouth, tex_dir=TEX); outfits.dress(P, FIT, TEX)        # fit=happi: in one of his outfits
+                for name, kw in frames:
+                    if QUICK and name not in ('walk0', 'idle0', 'walkf0', 'belly0'): continue
+                    if ARGS.get('frames') and name not in ARGS['frames'].split(','): continue          # frames=sit0,lie0: only these
+                    kw = dict(kw); kw['heading'] = math.radians(kw['heading']); parker.pose(P, x=SPOT.x, y=SPOT.y, **kw)
+                    if LAYER:                    # layer=1 fit=…: only the clothes (and the harness over them), cut where his body hides them
+                        for o in bpy.data.objects:
+                            if o.name.startswith('pk_') and o.type == 'MESH': o.is_holdout = not outfits.on_top(o.name, FIT)
+                        bpy.data.objects['catcher'].hide_render = True
+                        fd = os.path.join(d, 'fit_' + FIT); os.makedirs(fd, exist_ok=True)
+                        render(os.path.join(fd, f'{name}.png'), 8 if QUICK else 48); meta.setdefault('fits', {}).setdefault(FIT, {})[name] = 1
+                        continue
+                    render(os.path.join(dd, f'pk_{name}.png'), 8 if QUICK else 64); meta['pk']['frames'][name] = 1
+                    nose, head = bpy.data.objects['pk_nose'].matrix_world.translation, P['head'].matrix_world.translation
+                    meta['pk'].setdefault('anchors', {})[name] = {'mouth': px(nose - Vector((0, 0, 0.07))), 'head': px(head + Vector((0, 0, 0.36)))}
         for o in list(bpy.data.objects):
             if o.name.startswith('pk_'): bpy.data.objects.remove(o, do_unlink=True)
         meta['dandy'] = {'crop': border(SPOT + Vector((-0.3, -0.3, 0)), SPOT + Vector((0.3, 0.3, 0.55)))}
-        yard.dandelion(M, SPOT); render(os.path.join(d, 'dandy.png'), 8 if QUICK else 48)
+        if not LAYER: yard.dandelion(M, SPOT); render(os.path.join(d, 'dandy.png'), 8 if QUICK else 48)
         for o in list(bpy.data.objects):
             if o.name.startswith('dd_'): bpy.data.objects.remove(o, do_unlink=True)
         meta.setdefault('pk_tods', [])

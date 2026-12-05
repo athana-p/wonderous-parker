@@ -892,7 +892,7 @@ function updateBubbles(dt) {
   for (let i = BUBBLES.length - 1; i >= 0; i--) {
     const b = BUBBLES[i]; if (TT < b.born) continue;
     b.x += b.vx * dt; b.z += b.vz * dt; b.vx *= 1 - 0.3 * dt; b.vz = Math.max(4, b.vz - 1.2 * dt);
-    if (TT - b.born > b.life || b.z > V.H - 40 || b.x < -20 || b.x > SCENE_W + 20) popBubble(b, false);
+    if (TT - b.born > b.life || b.z > V.H - 40 || b.x < CAM3.min - 20 || b.x > CAM3.max + SCENE_W + 20) popBubble(b, false);
   }
 }
 function bubbleNext() {                  // pick the lowest bubble he can reach and go jump under it

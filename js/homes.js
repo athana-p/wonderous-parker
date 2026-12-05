@@ -124,12 +124,12 @@ const moveInSpot = () => [DOOR.x + 36, DOOR.d - 16];
 function moveInCan() { return !MOVEIN.on && P.present && !P.inRoom && !ROOMV.on && !HOUSEFX.on && parkerFree(); }
 function moveInPick() { const k = PALS.order.find(moveInDue); return k && moveInCan() && Math.random() < 0.7 ? k : null; }
 function startMoveIn(kind) {
-  const [x, d] = moveInSpot(), from = Math.random() < 0.5 ? -40 : SCENE_W + 40;
+  const [x, d] = moveInSpot(), from = visFrom(Math.random() < 0.5 ? -1 : 1);
   Object.assign(MOVEIN, { on: true, k: kind, x, d, phase: 'bring', t0: TT, done: false });
   S.visits[kind] = (S.visits[kind] || 0) + 1;
   const base = { lv: palLv(kind), dish: null, ate: true, eatAt: Infinity, taps: 0, hopAt: -9, head: false, steal: null, hold: 0, gift: null, movein: true, stay: 40 };
-  if (kind === 'sparrow') Object.assign(VIS, base, { on: true, kind, phase: 'in', x0: from, y0: Y(d) - 160, tx: x + (from < 0 ? -14 : 14), ty: Y(d), x: from, y: Y(d) - 160, d, t0: TT, face: Math.sign(x - from), pose: 0, poseAt: 0 });
-  else Object.assign(VIS, base, { on: true, kind, phase: 'in', x: from, d: d + 2, td: null, tx: x + (from < 0 ? -26 : 26), t0: TT, face: Math.sign(x - from), pose: 'sit', poseAt: 0 });
+  if (kind === 'sparrow') Object.assign(VIS, base, { on: true, kind, phase: 'in', x0: from, y0: Y(d) - 160, tx: x + (from < x ? -14 : 14), ty: Y(d), x: from, y: Y(d) - 160, d, sd: d, t0: TT, face: Math.sign(x - from), pose: 0, poseAt: 0 });
+  else Object.assign(VIS, base, { on: true, kind, phase: 'in', x: from, d: d + 2, td: null, tx: x + (from < x ? -26 : 26), t0: TT, face: Math.sign(x - from), pose: 'sit', poseAt: 0 });
   kind === 'sparrow' ? SFX.chirp() : kind === 'squirrel' ? SFX.chitter() : SFX.mew();
   writeSave(S);
 }
@@ -139,7 +139,7 @@ function moveInArrive() {                 // it puts its present down by the doo
   if (P.present && !P.inRoom) {
     const side = Math.sign(MOVEIN.x - P.x) || 1;
     if (P.hold) dropHeld();
-    wakeThen(() => goTo(clamp(MOVEIN.x - 62 * side, 30, 370), clamp(MOVEIN.d + 2, 100, 262), () => faceThen(side, () => setMode('sniff', 2.6, { next: () => { setMode('wag', HABITS.reactionTime.wag); SFX.pop(); moveInDone(); } }))));
+    wakeThen(() => goTo(clamp(MOVEIN.x - 62 * side, YX0, YX1), clamp(MOVEIN.d + 2, YD0, YD1), () => faceThen(side, () => setMode('sniff', 2.6, { next: () => { setMode('wag', HABITS.reactionTime.wag); SFX.pop(); moveInDone(); } }))));
   }
 }
 function moveInDone() {
@@ -159,6 +159,8 @@ function moveInTick() {
   if (MOVEIN.phase === 'fade' && TT - MOVEIN.t0 > 1.2) MOVEIN.on = false;
   if (MOVEIN.phase === 'bring' && !VIS.on) MOVEIN.on = false;                   // (it was sent away before it got there)
 }
+// where the present hangs from its mouth (beak) in the 3D pictures, from its feet, facing right
+const MG3_MOUTH = { sparrow: [14, 12], squirrel: [22, 26], cat: [44, 52] };
 function drawMoveInGift() {               // on the ground by the door (fading as it moves in), or in its mouth on the way
   if (!MOVEIN.on) return;
   const s = depthScale(MOVEIN.d);
@@ -166,11 +168,15 @@ function drawMoveInGift() {               // on the ground by the door (fading a
     if (!VIS.on || VIS.phase === 'out') return;
     const [dx, dy] = VIS.kind === 'sparrow' ? [16, 20] : VIS.kind === 'cat' ? [40, 50] : [16, 28], ds = VIS.kind === 'sparrow' ? 1 : depthScale(VIS.d);
     const y = VIS.kind === 'sparrow' ? VIS.y : Y(VIS.d);
+    if (ST3.meta && hasProp3('mg_' + VIS.kind)) {      // the 3D one: carried in its mouth (beak), a little smaller than on the ground
+      const [mx, my] = MG3_MOUTH[VIS.kind], ms = VIS.kind === 'sparrow' ? depthScale(VIS.sd != null ? VIS.sd : MOVEIN.d) : depthScale(VIS.d), lift = VIS.kind === 'squirrel' ? visitorDrawing().lift : 0;
+      return drawPropFoot3(ctx, 'mg_' + VIS.kind, VIS.x + mx * VIS.face * ms, y - lift - my * ms, ms * VIS3_K.mg * 0.8, { flip: VIS.face < 0 });
+    }
     return drawSprite(sprite('home.gift.' + VIS.kind), VIS.x + dx * VIS.face * ds, y - dy * ds, { sx: VIS.face, scale: ds * 0.8 });
   }
   const a = MOVEIN.phase === 'fade' ? 1 - clamp((TT - MOVEIN.t0) / 1.2) : 1;
   ART.draw('fx.glow', ctx, MOVEIN.x, Y(MOVEIN.d) - 10, 30, '255,244,210', 0.3 * a + 0.1 * Math.sin(TT * 3));
-  drawSprite(sprite('home.gift.' + MOVEIN.k), MOVEIN.x, Y(MOVEIN.d), { scale: s, alpha: a });
+  if (!drawProp3(ctx, 'mg_' + MOVEIN.k, MOVEIN.x, MOVEIN.d, { k: VIS3_K.mg, alpha: a })) drawSprite(sprite('home.gift.' + MOVEIN.k), MOVEIN.x, Y(MOVEIN.d), { scale: s, alpha: a });
 }
 
 // ---- living here ----
@@ -233,7 +239,8 @@ function nestTap(x, y) {
 function drawNestYard() {
   if (houseLevel() < 3 || !hasHome('sparrow') || HOUSEFX.on) return;
   const now = Clock.now(), home = palAtHome('sparrow', now), st = !home ? 'empty' : visitorsSleep(now) ? 'sleep' : TT < HOMEV.singUntil ? 'sing' : 'in';
-  const [x, y] = nestAt(); drawSprite(sprite('home.nest|' + st), x, y, { scale: 0.9, shA: 0.18 });
+  const [x, y] = nestAt();
+  if (!drawPropFoot3(ctx, 'nest_' + st, x, y, depthScale(HOUSE.d) * VIS3_K.nest)) drawSprite(sprite('home.nest|' + st), x, y, { scale: 0.9, shA: 0.18 });
 }
 // Parker in his room notices one of them (the squirrel peeking out, coming in with a nut): if he's just sitting about, he turns and looks
 function parkerNotices(x, mode) {

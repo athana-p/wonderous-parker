@@ -179,11 +179,13 @@ function anchor3(which) {
 function propImg3(n, set = ST3.pkSet) { return set && set['pp_' + n]; }
 const hasProp3 = n => !!(propImg3(n) && ST3.meta.props && ST3.meta.props[n]);
 // a prop standing on the snow at (x, d); k: bigger or smaller than its render; lift: off the ground
-function drawProp3(ctx, n, x, d, o = {}) {
+function drawProp3(ctx, n, x, d, o = {}) { return drawPropFoot3(ctx, n, x, Y(d) - (o.lift || 0), depthScale(d) * (o.k || 1), o); }
+// the same with its foot at (x, y) and scale s (perched up on something: the sparrow, the nest)
+function drawPropFoot3(ctx, n, x, y, s, o = {}) {
   const img = propImg3(n), c = ST3.meta && ST3.meta.props && ST3.meta.props[n]; if (!img || !c) return false;
-  const s = depthScale(d) * (o.k || 1), spot = ST3.meta.spot, ax = (spot[0] - c[0]) / PX3 * s, ay = (spot[1] - c[1]) / PX3 * s, w = img.width / PX3 * s, h = img.height / PX3 * s;
+  const spot = ST3.meta.spot, ax = (spot[0] - c[0]) / PX3 * s, ay = (spot[1] - c[1]) / PX3 * s, w = img.width / PX3 * s, h = img.height / PX3 * s;
   const old = propImg3(n, ST3.pkOld), f = old ? fade3() : 1, a = o.alpha == null ? 1 : o.alpha;
-  ctx.save(); ctx.translate(x, Y(d) - (o.lift || 0)); if (o.rot) ctx.rotate(o.rot); if (o.flip) ctx.scale(-1, 1);
+  ctx.save(); ctx.translate(x, y); if (o.rot) ctx.rotate(o.rot); if (o.flip) ctx.scale(-1, 1);
   if (old && f < 1) { ctx.globalAlpha = a; ctx.drawImage(old, -ax, -ay, w, h); }
   ctx.globalAlpha = a * f; ctx.drawImage(img, -ax, -ay, w, h); ctx.restore();
   return true;
@@ -230,7 +232,12 @@ function heldItems3(dr) {
 const HELD3_K = { ball: 0.5, card: 0.55, twig: 0.65, duck: 0.5, bone: 0.6, rope: 0.6 };
 // and on the snow: the toys a little smaller than their renders, so the ones near the front don't loom
 const TOY3_K = { ball: 0.78, duck: 0.5, bone: 0.8, rope: 0.58, bubbles: 0.78, yarn: 0.74, temari: 0.76, sprinkler: 0.8, kite: 0.8 };   // (the duck as big as in his mouth: user, 2026-12-04)
-const DISH3_K = 0.55;                // the visitors' snack dishes: a saucer, not a plate he could sit on
+const DISH3_K = 0.55;
+// the small visitors (blender/visitors.py): the sparrow, its nest and the move-in presents are rendered twice their size
+const VIS3_K = { cat: 1, squirrel: 1, sparrow: 0.9, nest: 1, mg: 1 };
+const visName3 = key => { const [a, b] = key.replace('visitor.', '').split('|'); return a === 'sparrow' ? 'sparrow' + b : a + '_' + b; };
+// scene units per Blender metre at the depth of row d
+const BU3 = d => ST3.meta ? ST3.meta.cam.f / SPOT_D3 / PX3 * depthScale(d) : 100;                // the visitors' snack dishes: a saucer, not a plate he could sit on
 function drawHeld3(ctx, items, view) {
   const mouth = anchor3('mouth'); if (!mouth || !items.length) return false;
   const flip = !!(ST3.last && ST3.last.flip);
@@ -328,6 +335,10 @@ function layoutHouses3() {
   houseRidgePoint = function (lv, u) {
     const m = HOUSE3[lv]; if (!m) return [200, Y(300)];
     return [px2x(lerp(m.ridge[0][0], m.ridge[1][0], u)), px2y(lerp(m.ridge[0][1], m.ridge[1][1], u)) - 3];
+  };
+  nestAt = function () {                        // under the right-hand eave of the cottage, on the wall
+    const m = HOUSE3[3]; if (!m) return [300, Y(300)];
+    return [px2x(m.box[2] - 110), px2y(m.box[1] + 340)];
   };
   roofY = function (x) {                         // far rain lands on the roof: across the house's outline, its top edge
     const m = HOUSE3[houseLevel()]; if (!m || x < px2x(m.box[0]) || x > px2x(m.box[2])) return null;

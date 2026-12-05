@@ -609,6 +609,7 @@ function drawScene() {
   drawYarnThread();
   drawRainbowArc();
   drawKiteShadow();
+  drawNestYard();                                 // the sparrow's nest under the cottage's eave (js/homes.js)
   const mail = S.mail.length > 0;
   if (mail) ART.draw('fx.glow', ctx, MAILBOX.x, Y(MAILBOX.d) - 106, 46, '255,236,170', 0.35 + 0.1 * Math.sin(TT * 2));
   // ground things, back to front
@@ -634,7 +635,7 @@ function drawScene() {
       if (tw > 0.85) ART.draw('fx.glow', ctx, g.x + 5, Y(g.d) - 18 * s, 20, '255,250,225', (tw - 0.85) * 4);    // a little glint now and then
     } else if (it.vis) {
       const s = depthScale(VIS.d), dr = visitorDrawing();
-      drawSprite(sprite(dr.key), VIS.x, Y(VIS.d) - dr.lift, { sx: VIS.face, scale: s });
+      if (!drawProp3(ctx, visName3(dr.key), VIS.x, VIS.d, { k: VIS3_K[VIS.kind], flip: VIS.face < 0, lift: dr.lift })) drawSprite(sprite(dr.key), VIS.x, Y(VIS.d) - dr.lift, { sx: VIS.face, scale: s });
       if (MOVEIN.on && MOVEIN.phase === 'bring') drawMoveInGift();
     } else if (it.snowman) { drawSnowmanItem();
     } else if (it.box) {
@@ -1234,11 +1235,17 @@ const GIFTBOX = { x: 168, d: 249 };
 const VIS_SPEED = { cat: 34, squirrel: 70 };
 function birdPerches(near) {
   const h = houseAt(), [a, b] = h.perches[0];
-  const ps = [[a + Math.random() * (b - a), h.perchD != null ? Y(h.perchD) : Y(296) - 34, null], [MAILBOX.x - 6, Y(MAILBOX.d) - 128, null], ...[0, 1].map(() => { const d = 100 + Math.random() * 110; return [60 + Math.random() * 280, Y(d), d]; })];
-  if (h.ridgePerch && !HOUSEFX.on) ps.push([...houseRidgePoint(h.level, 0.2 + Math.random() * 0.6), null]);     // the bigger houses' roof ridge
+  const hd = h.baseD || HOUSE.d, ps = [[a + Math.random() * (b - a), h.perchD != null ? Y(h.perchD) : Y(296) - 34, null, hd], [MAILBOX.x - 6, mailTop(), null, MAILBOX.d], ...[0, 1].map(() => { const d = YD0 + Math.random() * (YD1 - YD0); return [inView(60 + Math.random() * 280), Y(d), d]; })];
+  if (h.ridgePerch && !HOUSEFX.on) ps.push([...houseRidgePoint(h.level, 0.2 + Math.random() * 0.6), null, hd]);     // the bigger houses' roof ridge
   if (near) for (const sd of [-1, 1, Math.random() < 0.5 ? -1 : 1]) { const d = clamp(near.d + rand([-6, 6]), YD0, YD1), x = clamp(near.x + sd * rand([56, 84]), YX0, YX1); ps.push([x, Y(d), d]); }   // familiar: on the grass near him
   return ps;
 }
+// a place in the part of the yard you see (x from its left edge), and where they come in and go out: just out of sight,
+// and off the yard at its ends
+const inView = x => clamp(CAM3.x + x, YX0, YX1);
+const visFrom = side => side < 0 ? CAM3.x - 40 : CAM3.x + SCENE_W + 40, visOut = side => side < 0 ? CAM3.min - 60 : CAM3.max + SCENE_W + 60;
+// the top of the mailbox (the 3D one is 1.86 m tall), where the sparrow perches
+const mailTop = () => ST3.meta ? Y(MAILBOX.d) - 1.86 * BU3(MAILBOX.d) : Y(MAILBOX.d) - 128;
 function giftSpot(x0, d0) {             // a free spot on the lawn (near x0/d0 if given)
   for (let i = 0; i < 40; i++) {
     const x = x0 != null ? clamp(x0 + (Math.random() - 0.5) * (20 + i * 4), YX0, YX1) : YX0 + Math.random() * (YX1 - YX0), d = d0 != null ? clamp(d0 + (Math.random() - 0.5) * (10 + i * 2), YD0, YD1) : YD0 + Math.random() * (YD1 - YD0);
@@ -1257,28 +1264,31 @@ function visitTick() {
 function parkerFree() { return P.present && !P.inRoom && !P.pack && !P.hold && !P.carrying && /^(sit|lie|look|sniff|sigh|wag|tilt|expect|shelter|watch)$/.test(P.mode); }
 function ballStill() { return S.toys.includes('ball') && P.hold !== 'ball' && !FETCH.drag && BALL.z === 0 && Math.hypot(BALL.vx, BALL.vd) < 5 && !/fetch|pickup|present|waitthrow|nudge/.test(P.mode); }
 // the top of his head while he sits (where a friendly sparrow perches)
-function headPoint() { const s = depthScale(P.d); return [P.x + HEAD_TOP[0] * P.face * s, Y(P.d) - HEAD_TOP[1] * s]; }
+function headPoint() {
+  const h = ST3.meta && anchor3('head'); if (h) return [h[0], h[1] + 0.2 * BU3(P.d)];       // the 3D frames: 0.36 m over his head, so a little down from there
+  const s = depthScale(P.d); return [P.x + HEAD_TOP[0] * P.face * s, Y(P.d) - HEAD_TOP[1] * s];
+}
 const HEAD_TOP = [8, 114];
 function startVisit(kind, forceGift) {
   const now = Clock.now(); S.visits[kind] = (S.visits[kind] || 0) + 1;
   const lv = palLv(kind), dish = dishFor(kind, now), out = P.present && !P.inRoom;
   const gift = forceGift || (canGift(now) && Math.random() < VISIT.giftChance) ? rollGift(kind, now) : null;
-  const from = Math.random() < 0.5 ? -40 : SCENE_W + 40, stay = rand(VISIT.stay[kind]) * (lv >= 1 ? PALS.stayUp : 1) * (dish ? PALS.eatStay : 1);
+  const from = visFrom(Math.random() < 0.5 ? -1 : 1), stay = rand(VISIT.stay[kind]) * (lv >= 1 ? PALS.stayUp : 1) * (dish ? PALS.eatStay : 1);
   const extra = { lv, dish: dish ? kind : null, ate: false, eatAt: Infinity, taps: 0, hopAt: -9, head: false, steal: null, hold: 0, td: null, movein: false }, lives = palLives(kind);
   if (kind === 'sparrow') {
-    let tx, ty, d;
+    let tx, ty, d, sd;
     if (dish) { tx = clamp(dish.x + (Math.random() < 0.5 ? -20 : 20), YX0, YX1); d = dish.d; ty = Y(d); }           // down by the seeds
     else if (lv >= 3 && parkerFree() && Math.random() < PALS.play.sparrow) { extra.head = true; [tx, ty] = headPoint(); d = null; setMode('headbird', stay + 6); }   // on his head
-    else { const ps = birdPerches(lv >= 2 && out ? P : null); [tx, ty, d] = ps[Math.floor(Math.random() * ps.length)]; }
-    const [x0, y0] = lives ? nestAt() : [from, ty - 160];            // one that lives here flies out of its nest
-    Object.assign(VIS, { on: true, kind, phase: 'in', x0, y0, tx, ty, x: x0, y: y0, d, t0: TT, face: Math.sign(tx - x0) || 1, stay, pose: 0, poseAt: 0, gift, ...extra });
+    else { const ps = birdPerches(lv >= 2 && out ? P : null); [tx, ty, d, sd] = ps[Math.floor(Math.random() * ps.length)]; }
+    const [x0, y0] = lives ? nestAt() : [tx + (from < tx ? -260 : 260), ty - 160];            // one that lives here flies out of its nest
+    Object.assign(VIS, { on: true, kind, phase: 'in', x0, y0, tx, ty, x: x0, y: y0, d, sd, t0: TT, face: Math.sign(tx - x0) || 1, stay, pose: 0, poseAt: 0, gift, ...extra });
     SFX.chirp();
   } else {
-    let tx = 70 + Math.random() * 260, td = 110 + Math.random() * 100;
+    let tx = inView(70 + Math.random() * 260), td = YD0 + 4 + Math.random() * (YD1 - YD0 - 30);
     if (dish) { const sd = Math.sign(dish.x - from) || 1; tx = clamp(dish.x - (kind === 'cat' ? 30 : 24) * sd, YX0, YX1); td = clamp(dish.d - 1, YD0, YD1); }
     else if (kind === 'squirrel' && lv >= 3 && parkerFree() && ballStill() && Math.random() < PALS.play.squirrel) { const bp = S.toyPos.ball; extra.steal = 'go'; tx = clamp(bp.x - 22 * (Math.sign(bp.x - from) || 1), YX0, YX1); td = clamp(bp.d, YD0, YD1); }   // after his ball!
-    else if (lv >= 2 && out && Math.random() < 0.7) { const sd = Math.random() < 0.5 ? -1 : 1; tx = clamp(P.x + sd * rand([78, 104]), YX0, YX1); if (Math.abs(tx - P.x) < 70) tx = clamp(P.x - sd * 90, YX0, YX1); td = clamp(P.d + rand([-8, 8]), 104, 220); }   // comes to sit near him
-    else if (P.present && Math.abs(tx - P.x) < 90) tx = clamp(P.x + (tx < P.x ? -110 : 110), 50, 350);
+    else if (lv >= 2 && out && Math.random() < 0.7) { const sd = Math.random() < 0.5 ? -1 : 1; tx = clamp(P.x + sd * rand([78, 104]), YX0, YX1); if (Math.abs(tx - P.x) < 70) tx = clamp(P.x - sd * 90, YX0, YX1); td = clamp(P.d + rand([-8, 8]), YD0, YD1 - 10); }   // comes to sit near him
+    else if (P.present && Math.abs(tx - P.x) < 90) tx = clamp(P.x + (tx < P.x ? -110 : 110), YX0, YX1);
     if (lives) { Object.assign(VIS, { on: true, kind, phase: 'in', x: DOOR.x, d: DOOR.d - 6, tx, t0: TT, face: Math.sign(tx - DOOR.x) || 1, stay, pose: 'sit', poseAt: 0, gift, ...extra, td }); SFX.door(true); }   // one that lives here comes out of the door
     else Object.assign(VIS, { on: true, kind, phase: 'in', x: from, d: td, tx, t0: TT, face: Math.sign(tx - from), stay, pose: 'sit', poseAt: 0, gift, ...extra });
     if (kind === 'squirrel') SFX.chitter();
@@ -1296,34 +1306,34 @@ function visitorArrive() {
   if (!VIS.dish) { VIS.face = Math.random() < 0.5 ? 1 : -1; if (P.present && !P.inRoom) VIS.face = Math.sign(P.x - VIS.x) || 1; }
   if (VIS.steal === 'go') return stealStart();
   if (VIS.kind === 'cat') {
-    if (VIS.lv >= 1 && !VIS.dish) { VIS.pose = 'blink'; VIS.poseAt = TT + 1.6; fx({ type: 'spr', key: 'fx.heart', x: VIS.x, y: Y(VIS.d) - 96 * depthScale(VIS.d), vy: -22, sway: 1, life: 1.2, scale: 0.55 }); }   // a slow blink for you
+    if (VIS.lv >= 1 && !VIS.dish) { VIS.pose = 'blink'; VIS.poseAt = TT + 1.6; fx({ type: 'spr', key: 'fx.heart', x: VIS.x, y: Y(VIS.d) - visTall(), vy: -22, sway: 1, life: 1.2, scale: 0.55 }); }   // a slow blink for you
     if (!VIS.dish) catHello();
   }
 }
 function visitorLeave() {
   if (!VIS.on || VIS.phase === 'out') return;
   if (VIS.gift) {                         // the gift stays where it was
-    const [x, d] = VIS.kind === 'sparrow' ? giftSpot(VIS.x, VIS.d != null ? VIS.d : 120 + Math.random() * 80) : giftSpot(VIS.x + 14 * VIS.face, VIS.d - 4);
+    const [x, d] = VIS.kind === 'sparrow' ? giftSpot(VIS.x, VIS.d != null ? VIS.d : YD0 + Math.random() * (YD1 - YD0)) : giftSpot(VIS.x + 14 * VIS.face, VIS.d - 4);
     dropGift(VIS.gift, x, d, Clock.now()); VIS.gift = null; writeSave(S);
     fx({ type: 'glow', x, y: Y(d) - 10, life: 0.9, r: 30, rgb: '255,240,200' });
   }
   if (VIS.head) { VIS.head = false; if (P.mode === 'headbird') { setMode('wag', HABITS.reactionTime.wag); SFX.pop(); } }
   const home = palLives(VIS.kind);         // one that lives here goes home: back to its nest, or in at the door
-  if (VIS.kind === 'sparrow') { const [nx, ny] = home ? nestAt() : [VIS.x + VIS.face * 260, VIS.y - 220]; if (home) VIS.face = Math.sign(nx - VIS.x) || 1; Object.assign(VIS, { phase: 'out', x0: VIS.x, y0: VIS.y, tx: nx, ty: ny, t0: TT }); }
+  if (VIS.kind === 'sparrow') { const [nx, ny] = home ? nestAt() : [VIS.x + VIS.face * 260, VIS.y - 220]; if (home) VIS.face = Math.sign(nx - VIS.x) || 1; Object.assign(VIS, { phase: 'out', x0: VIS.x, y0: VIS.y, tx: nx, ty: ny, t0: TT, sd: home ? houseAt(3).baseD : VIS.d != null ? VIS.d : VIS.sd, d: null }); }
   else if (home) { VIS.face = Math.sign(DOOR.x - VIS.x) || -1; Object.assign(VIS, { phase: 'out', tx: DOOR.x, td: DOOR.d - 6, t0: TT }); }
-  else { VIS.face = VIS.x < 200 ? -1 : 1; Object.assign(VIS, { phase: 'out', tx: VIS.face < 0 ? -60 : SCENE_W + 60, td: null, t0: TT }); }
+  else { VIS.face = VIS.x < (CAM3.min + CAM3.max + SCENE_W) / 2 ? -1 : 1; Object.assign(VIS, { phase: 'out', tx: visOut(VIS.face), td: null, t0: TT }); }
 }
 // a friendly sparrow doesn't fly off when he comes over: it just hops to another perch
 function sparrowMove() {
-  const ps = birdPerches().filter(q => Math.abs(q[0] - P.x) > 90), [tx, ty, d] = ps.length ? ps[Math.floor(Math.random() * ps.length)] : [VIS.x, VIS.y - 60, null];
-  Object.assign(VIS, { phase: 'in', x0: VIS.x, y0: VIS.y, tx, ty, d, t0: TT, face: Math.sign(tx - VIS.x) || VIS.face, stay: Math.max(3, VIS.until - TT) }); SFX.chirp();
+  const ps = birdPerches().filter(q => Math.abs(q[0] - P.x) > 90), [tx, ty, d, sd] = ps.length ? ps[Math.floor(Math.random() * ps.length)] : [VIS.x, VIS.y - 60, null, VIS.d != null ? VIS.d : VIS.sd];
+  Object.assign(VIS, { phase: 'in', x0: VIS.x, y0: VIS.y, tx, ty, d, sd: d != null ? d : sd, t0: TT, face: Math.sign(tx - VIS.x) || VIS.face, stay: Math.max(3, VIS.until - TT) }); SFX.chirp();
 }
 // it eats the snack you put out: the friendship grows a step
 function visitorEat() {
   const k = VIS.dish, q = S.dishes[k]; VIS.ate = true; VIS.dish = null; if (!q) return;
   palEat(k, Clock.now()); SFX.pop();
   fx({ type: 'glow', x: q.x, y: Y(q.d) - 6, life: 0.8, r: 34, rgb: '255,240,200' });
-  for (let i = 0; i < 2; i++) fx({ type: 'spr', key: 'fx.heart', x: VIS.x + (i ? 10 : -8), y: (VIS.kind === 'sparrow' ? VIS.y - 26 : Y(VIS.d) - (VIS.kind === 'cat' ? 90 : 48) * depthScale(VIS.d)) - i * 8, vy: -24, sway: 1, life: 1.3 + i * 0.3, scale: 0.6 });
+  for (let i = 0; i < 2; i++) fx({ type: 'spr', key: 'fx.heart', x: VIS.x + (i ? 10 : -8), y: (VIS.kind === 'sparrow' ? VIS.y - 26 : Y(VIS.d) - visTall()) - i * 8, vy: -24, sway: 1, life: 1.3 + i * 0.3, scale: 0.6 });
   const up = palLevelUp(k);
   if (up) setTimeout(() => palAnnounce(k, up), 900);
   else if (k === 'squirrel' && palLives('squirrel')) { squirrelStash(); toastText(capFirst(T_('home.stash').replace('{who}', palWho(k))), 3200); }
@@ -1403,7 +1413,7 @@ function sqChase(dt) {
 function palAnnounce(k, lv) {
   toastText(capFirst(T_('pal.up' + lv).replace('{who}', palWho(k, true))), 5200);
   if (lv === 3) SFX.gift(true);
-  const [x, y] = VIS.on && VIS.kind === k ? [VIS.x, VIS.kind === 'sparrow' ? VIS.y - 30 : Y(VIS.d) - 70 * depthScale(VIS.d)] : [200, V.H * 0.45];
+  const [x, y] = VIS.on && VIS.kind === k ? [VIS.x, VIS.kind === 'sparrow' ? VIS.y - 30 : Y(VIS.d) - visTall() * 0.75] : [CAM3.x + SCENE_W / 2, V.H * 0.45];
   fx({ type: 'glow', x, y, life: 1, r: 60, rgb: '255,236,200' });
   for (let i = 0; i < 3; i++) fx({ type: 'spr', key: 'fx.heart', x: x + (i - 1) * 14, y: y - i * 6, vy: -26, sway: 1, life: 1.4 + i * 0.2, scale: 0.75 });
 }
@@ -1453,7 +1463,7 @@ function catHello() {
   const w = { ...HABITS.catPlay }; if (lv >= 2) w.side *= 2;
   const kind = lv >= 3 && sunny && Math.random() < PALS.play.cat ? 'sun' : pickWeighted(w), side = Math.sign(VIS.x - P.x) || 1, gap = { boop: 92, bow: 76, side: 70, sun: 74 }[kind];
   VIS.hold = TT + 30; VIS.until = Math.max(VIS.until, TT + 14);
-  if (kind === 'boop') VIS.d = clamp(VIS.d, 104, 220) + 4;          // she sits just behind him, so his nose reaches her face
+  if (kind === 'boop') VIS.d = clamp(VIS.d, YD0, YD1 - 8) + 4;          // she sits just behind him, so his nose reaches her face
   if (kind === 'sun') VIS.until = Math.max(VIS.until, TT + 30);
   const tx = clamp(VIS.x - gap * side, YX0, YX1), sideBy = kind === 'side' || kind === 'sun';
   goTo(tx, clamp(VIS.d + (sideBy ? 6 : kind === 'boop' ? -4 : 0), YD0, YD1), () => faceThen(sideBy ? VIS.face : side, () => {
@@ -1479,7 +1489,7 @@ function catPlayEnd() {                  // after saying hello: he hops back (bo
 }
 function tapVisitor(x, y) {
   if (!VIS.on || VIS.phase !== 'stay') return false;
-  const cy = VIS.kind === 'sparrow' ? VIS.y - 16 : Y(VIS.d) - (VIS.kind === 'cat' ? 44 : 24) * depthScale(VIS.d);
+  const cy = VIS.kind === 'sparrow' ? VIS.y - 16 : Y(VIS.d) - visTall() * 0.46;
   if (Math.hypot(x - VIS.x, y - cy) > (VIS.kind === 'cat' ? 42 : 32)) return false;
   if (VIS.kind === 'cat') {               // the cat doesn't mind: a slow blink back at you
     VIS.pose = 'blink'; VIS.poseAt = TT + 1.4; SFX.mew();
@@ -1494,6 +1504,9 @@ function tapVisitor(x, y) {
   }
   VIS.face = x < VIS.x ? 1 : -1; visitorLeave(); return true;
 }
+// how tall the cat / squirrel stands (hearts float from just above it); measured on the renders
+const VIS_TALL = { cat: 94, squirrel: 50 };
+function visTall() { return VIS_TALL[VIS.kind] * depthScale(VIS.d); }
 function visitorDrawing() {
   if (VIS.kind === 'cat') return { key: VIS.phase === 'stay' ? `visitor.cat|${VIS.pose}` : `visitor.cat|walk${Math.floor(TT * 6) % 2}`, lift: 0 };
   if (VIS.phase === 'stay') return { key: `visitor.squirrel|${TT - VIS.hopAt < 0.35 ? 'hop1' : VIS.pose}`, lift: tapHop() };
@@ -1503,7 +1516,9 @@ const tapHop = () => { const u = (TT - VIS.hopAt) / 0.35; return u >= 0 && u < 1
 function drawVisitor() {                 // the sparrow (it perches up high, so it's drawn over the ground things)
   if (!VIS.on || VIS.kind !== 'sparrow') return;
   const hop = VIS.phase === 'stay' ? tapHop() : 0, k = VIS.phase !== 'stay' || hop > 3 ? 2 + Math.floor(TT * 12) % 2 : VIS.pose;
-  drawSprite(sprite(`visitor.sparrow|${k}`), VIS.x, VIS.y - hop, { sx: VIS.face, scale: VIS.head ? Math.min(1, depthScale(P.d) * 1.1) : 1 });
+  const s3 = depthScale(VIS.head ? P.d : VIS.d != null ? VIS.d : VIS.sd != null ? VIS.sd : HOUSE.d) * VIS3_K.sparrow;
+  if (VIS.d != null && VIS.phase === 'stay') { const sh = depthScale(VIS.d); ART.draw('live.shadow.ball', ctx, VIS.x, Y(VIS.d) + 1, 9 * sh, 3 * sh, 0.8); }     // a soft shadow under it on the grass
+  if (!drawPropFoot3(ctx, `sparrow${k}`, VIS.x, VIS.y - hop, s3, { flip: VIS.face < 0 })) drawSprite(sprite(`visitor.sparrow|${k}`), VIS.x, VIS.y - hop, { sx: VIS.face, scale: VIS.head ? Math.min(1, depthScale(P.d) * 1.1) : 1 });
   if (MOVEIN.on && MOVEIN.phase === 'bring') drawMoveInGift();
 }
 // ---------- gifts on the ground ----------

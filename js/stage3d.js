@@ -27,7 +27,10 @@ let SPOT_D3 = 6.28, SPOT_D_SCENE = 204;
 function depthScale(d) { return ST3.meta ? SPOT_D3 / depth3(d) : 1; }
 
 // ---------- loading ----------
-function load3(src) { return new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = IMG3D + src; }); }
+// (?r= is the picture's fingerprint from meta.rev (blender/stamp_rev.py): the service worker keeps pictures between
+//  versions and only a changed fingerprint is fetched again)
+function rev3(src) { const i = src.lastIndexOf('/'), r = ST3.meta && ST3.meta.rev && ST3.meta.rev[i < 0 ? src : src.slice(0, i)]; return r ? '?r=' + r : ''; }
+function load3(src) { return new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = IMG3D + src + rev3(src); }); }
 async function stage3dInit() {
   ST3.meta = await (await fetch(IMG3D + 'meta.json', { cache: 'no-cache' })).json();       // (never an old copy: it says which pictures exist)
   PX3 = ST3.meta.size[0] / 2 / SCENE_W;
@@ -41,19 +44,26 @@ async function stage3dLook() {
   if (!ST3.ready || !WX || !TOD) return;
   const key = lookName3(), tod = TOD; if (ST3.cur && ST3.cur.key === key) return;
   if (ST3.loading === key) return; ST3.loading = key;
+  const first = !ST3.cur, pkSet = pkLoad3(tod);
   if (!ST3.img[key]) { const [far, near] = await Promise.all([load3(`${key}_far.webp`), load3(`${key}_near.webp`)]); ST3.img[key] = { key, far, near, sky: skyTopOf(far), house: {} }; }
-  if (!ST3.pk[tod]) {
-    const set = {}, names = Object.keys(ST3.meta.pk.frames), puffs = [...Array((ST3.meta.puff || {}).n || 0).keys()];
-    await Promise.all([...names.map(n => load3(`pk_${tod}/pk_${n}.webp`).then(i => { set[n] = i; })), load3(`pk_${tod}/dandy.webp`).then(i => { set.dandy = i; }),
-      ...puffs.map(i => load3(`pk_${tod}/puff${i}.webp`).then(im => { set['puff' + i] = im; })),
-      ...Object.keys(ST3.meta.props || {}).map(n => load3(`pk_${tod}/pp_${n}.webp`).then(im => { set['pp_' + n] = im; }))]);
-    ST3.pk[tod] = set;
-  }
+  if (!first) await pkSet.done;          // a new time of day: he keeps the old light until all of the new frames are here
   await loadHouses3(key, tod);
   if (ST3.loading !== key) return;
+  // (opening the game: the yard shows as soon as it's here; his frames fill in as they arrive)
   ST3.loading = null; ST3.old = ST3.cur; ST3.cur = ST3.img[key]; ST3.fadeT0 = TT;
-  ST3.pkOld = ST3.pkSet !== ST3.pk[tod] ? ST3.pkSet : null; ST3.todOld = ST3.tod; ST3.pkSet = ST3.pk[tod]; ST3.tod = tod;
-  for (const k of [S.wardrobe && S.wardrobe.on, 'ball', 'card']) if (k) fitSet3(k, tod);     // (the layers he's most likely to need, loading now)
+  ST3.pkOld = ST3.pkSet && ST3.pkSet !== pkSet ? ST3.pkSet : null; ST3.todOld = ST3.tod; ST3.pkSet = pkSet; ST3.tod = tod;
+  if (S.wardrobe && S.wardrobe.on) fitSet3(S.wardrobe.on, tod);                      // what he's wearing, next
+  pkSet.done.then(() => setTimeout(() => { for (const k of ['ball', 'card']) fitSet3(k, tod); }, 2000));   // the ball / card in his mouth: later, when all else is in
+}
+// his frames for a time of day: the set object at once (it fills in as pictures arrive), .done when they all have
+function pkLoad3(tod) {
+  if (ST3.pk[tod]) return ST3.pk[tod];
+  const set = ST3.pk[tod] = {}, names = Object.keys(ST3.meta.pk.frames), puffs = [...Array((ST3.meta.puff || {}).n || 0).keys()];
+  const order = ['idle0', 'sit0', ...names.filter(n => n !== 'idle0' && n !== 'sit0')];          // (the ones he's most likely in first)
+  Object.defineProperty(set, 'done', { enumerable: false, value: Promise.all([...order.map(n => load3(`pk_${tod}/pk_${n}.webp`).then(i => { set[n] = i; })), load3(`pk_${tod}/dandy.webp`).then(i => { set.dandy = i; }),
+    ...puffs.map(i => load3(`pk_${tod}/puff${i}.webp`).then(im => { set['puff' + i] = im; })),
+    ...Object.keys(ST3.meta.props || {}).map(n => load3(`pk_${tod}/pp_${n}.webp`).then(im => { set['pp_' + n] = im; }))]) });
+  return set;
 }
 function skyTopOf(img) {            // the colour at the very top of the sky, to fill a phone taller than the picture
   if (!img) return '#a9b8e0';
@@ -256,7 +266,7 @@ function held3(key) { const a = key.split('|'); return a[0] === 'parker.sit' && 
 function parkerCenter3() { const h = anchor3('head'); return h ? [h[0], (h[1] + Y(P.d) - ST3.last.lift) / 2] : null; }
 function drawParker3(ctx, dr, alpha = 1, scaleMul = 1, extra = []) {      // extra: more layers over him (the pack, the ball or card in his mouth)
   const set = ST3.pkSet, fr = parkerFrame3(dr); if (!set || !fr) { ST3.last = null; return !!(set && !fr); }
-  const img = set[fr.n] || set.idle0; if (!img) return false;
+  const img = set[fr.n] || set.idle0; if (!img) { ST3.last = null; return true; }      // (his first frames still on the way: a moment without him)
   const s = depthScale(P.d) * scaleMul, c = ST3.meta.pk.crop, spot = ST3.meta.spot;
   const ax = (spot[0] - c[0]) / PX3 * s, ay = (spot[1] - c[1]) / PX3 * s, w = img.width / PX3 * s, h = img.height / PX3 * s;
   ST3.last = { n: set[fr.n] ? fr.n : 'idle0', flip: fr.flip, s, lift: dr.lift };

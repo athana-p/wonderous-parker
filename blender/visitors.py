@@ -82,10 +82,27 @@ def cat_head(G, loc, rot, closed=False, s=1.0):
     els = [('ell', (0, 0, 0.0), (0.205, 0.175, 0.165)), ('ell', (0.095, 0.045, -0.055), (0.115, 0.1, 0.09)), ('ell', (-0.095, 0.045, -0.055), (0.115, 0.1, 0.09))]
     hm = blob('pp_catHeadM', els, None, parent=H)
     eyes = [glossy_eye(H, hm, (0, 0, 0), (sx * 0.47, 0.86, 0.12), (0.03, 0.02, 0.04), (0.1, 0, sx * 0.47), closed) for sx in (-1, 1)]
-    tip = surf(hm, (0, 0.03, -0.06), (0, 1, 0.05), -0.008)
-    prim('sphere', 'pp_catNose', mat('catNose', glossy, CAT['nose'], rough=0.35, coat=0.5), tuple(tip), (0.024, 0.013, 0.016), (0.2, 0, 0), parent=H, segments=20, ring_count=12)
-    mz = surf(hm, (0, 0, -0.07), (0, 1, -0.25), -0.04)
-    blob('pp_catMuzzle', [('ell', (mz.x - 0.035, mz.y, mz.z), (0.05, 0.035, 0.035)), ('ell', (mz.x + 0.035, mz.y, mz.z), (0.05, 0.035, 0.035))], skin('catLight', CAT['light']), parent=H)
+    # the muzzle: two round white whisker pads and a little chin, a pink triangle nose where they meet, the mouth drawn
+    # on the pads, and whiskers standing out past her cheeks
+    fr = surf(hm, (0, 0, -0.065), (0, 1, -0.12), 0.0); pz = fr.z - 0.008
+    light = skin('catLight', CAT['light'])
+    pads = [('ell', (sx * 0.032, fr.y - 0.01, pz), (0.044, 0.035, 0.032)) for sx in (-1, 1)] + [('ell', (0, fr.y - 0.022, pz - 0.034), (0.026, 0.022, 0.018))]
+    mm = blob('pp_catMuzzle', pads, None, parent=H)
+    nose = Vector((0, fr.y + 0.017, pz + 0.026))
+    blob('pp_catNose', [('ell', (0, 0, 0.004), (0.021, 0.011, 0.009)), ('ell', (0, -0.001, -0.006), (0.009, 0.009, 0.009))], mat('catNose', glossy, CAT['nose'], rough=0.35, coat=0.5), parent=H, loc=tuple(nose), rot=(0.25, 0, 0))
+    def mouth(o):
+        o.line([(0, nose.z - 0.012), (0, pz - 0.006)], 0.0055, LINE)
+        for sx in (-1, 1): o.arc(sx * 0.019, pz - 0.006, 0.019, 10, 170, 0.0055, LINE, rz=0.015)
+        for sx in (-1, 1):                               # the little dots the whiskers grow from
+            for dx, dz in ((0.03, 0.006), (0.045, -0.002), (0.034, -0.01)): o.ell(sx * dx, pz + dz, 0.0035, 0.0035, (214, 170, 150, 255))
+    mm.data.materials.append(face_decal('cat_mouth', (0, pz, 0.16, 0.12), mouth, CAT['light']))
+    wm = mat('catWhisker', vinyl, '#fbf3e8', rough=0.5, sub=0.1, coat=0.1, sheen=0.3)
+    for sx in (-1, 1):                                    # along the face just off its surface, then out past the cheek
+        for dz, up in ((0.008, 0.02), (-0.002, 0.0), (-0.012, -0.02)):
+            pts = [surf(hm, (sx * x, 0, pz + dz + up * (x - 0.05) * 4), (0, 1, 0), 0.008) for x in (0.05, 0.1, 0.15, 0.18)]
+            pts.append(pts[-1] + Vector((sx * 0.045, -0.015, up * 0.45 - 0.005)))
+            tube('pp_catWhisker', [tuple(p) for p in pts], 0.004, wm, H, res=8)
+    tip = nose
     def draw(o):
         for (ex, ez) in [(e.x, e.z) for e in eyes]:
             o.ell(ex + (0.06 if ex > 0 else -0.06), ez - 0.07, 0.045, 0.035, BLUSH, blur=True)
@@ -93,13 +110,6 @@ def cat_head(G, loc, rot, closed=False, s=1.0):
         dk = (196, 110, 50, 255)
         for x0, x1, z0 in ((-0.05, -0.035, 0.14), (0, 0, 0.15), (0.05, 0.035, 0.14)): o.line([(x0, z0), (x1 * 0.9, z0 - 0.065)], 0.022, dk)    # the tabby M
         for sx in (-1, 1): o.line([(sx * 0.2, 0.02), (sx * 0.15, 0.01)], 0.02, dk); o.line([(sx * 0.2, -0.03), (sx * 0.155, -0.03)], 0.02, dk)
-        nz = tip.z - 0.016
-        o.line([(0, nz), (0, nz - 0.014)], 0.006, LINE)
-        for sx in (-1, 1): o.arc(sx * 0.016, nz - 0.01, 0.016, 15, 165, 0.006, LINE, rz=0.013)
-        wk = (150, 110, 96, 200)
-        for sx in (-1, 1):
-            for dz in (0.012, -0.008):
-                o.line([(sx * 0.07, nz + dz), (sx * 0.15, nz + dz * 2.2 + 0.004)], 0.004, wk)
     hm.data.materials.append(face_decal('cat_face' + ('C' if closed else 'O'), (0, -0.02, 0.44, 0.38), draw, CAT['fur']))
     for sx in (-1, 1):
         e = empty('pp_catEar', (sx * 0.12, -0.02, 0.1), H, (-0.04, sx * 0.32, 0))
@@ -346,5 +356,5 @@ def catalog():
     for k in ('sparrow', 'squirrel', 'cat'): C['mg_' + k] = (lambda at, k=k: movein_gift(at, k), 0.3, 0.25)
     out = {}
     for n, (b, h, t) in C.items():
-        k = SIZE[n.split('_')[0].rstrip('0123456789')]; out[n] = (b, h * k, t * k, k)
+        k = SIZE[n.split('_')[0].rstrip('0123456789')] * float(os.environ.get('VIS_ZOOM', 1)); out[n] = (b, h * k, t * k, k)
     return out

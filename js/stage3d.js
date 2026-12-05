@@ -53,6 +53,7 @@ async function stage3dLook() {
   if (ST3.loading !== key) return;
   ST3.loading = null; ST3.old = ST3.cur; ST3.cur = ST3.img[key]; ST3.fadeT0 = TT;
   ST3.pkOld = ST3.pkSet !== ST3.pk[tod] ? ST3.pkSet : null; ST3.todOld = ST3.tod; ST3.pkSet = ST3.pk[tod]; ST3.tod = tod;
+  for (const k of [S.wardrobe && S.wardrobe.on, 'ball', 'card']) if (k) fitSet3(k, tod);     // (the layers he's most likely to need, loading now)
 }
 function skyTopOf(img) {            // the colour at the very top of the sky, to fill a phone taller than the picture
   if (!img) return '#a9b8e0';
@@ -253,24 +254,27 @@ function drawHeld3(ctx, items, view) {
 const HELD3 = ['card', 'ball', 'twig', 'duck', 'rope'];       // (and the bone while he chews, lying)
 function held3(key) { const a = key.split('|'); return a[0] === 'parker.sit' && HELD3.includes(a[5]) ? a[5] : a[0] === 'parker.lie' && a[3] === 'bone' ? 'bone' : null; }
 function parkerCenter3() { const h = anchor3('head'); return h ? [h[0], (h[1] + Y(P.d) - ST3.last.lift) / 2] : null; }
-function drawParker3(ctx, dr, alpha = 1, scaleMul = 1) {
+function drawParker3(ctx, dr, alpha = 1, scaleMul = 1, extra = []) {      // extra: more layers over him (the pack, the ball or card in his mouth)
   const set = ST3.pkSet, fr = parkerFrame3(dr); if (!set || !fr) { ST3.last = null; return !!(set && !fr); }
   const img = set[fr.n] || set.idle0; if (!img) return false;
   const s = depthScale(P.d) * scaleMul, c = ST3.meta.pk.crop, spot = ST3.meta.spot;
   const ax = (spot[0] - c[0]) / PX3 * s, ay = (spot[1] - c[1]) / PX3 * s, w = img.width / PX3 * s, h = img.height / PX3 * s;
   ST3.last = { n: set[fr.n] ? fr.n : 'idle0', flip: fr.flip, s, lift: dr.lift };
   const old = ST3.pkOld && (ST3.pkOld[fr.n] || ST3.pkOld.idle0), f = old ? fade3() : 1;
-  const n = ST3.last.n, fit = S.wardrobe && S.wardrobe.on, fs = fit && fitSet3(fit, ST3.tod), fsOld = fit && old && fitSet3(fit, ST3.todOld);
+  const n = ST3.last.n, layers = [S.wardrobe && S.wardrobe.on, ...extra].filter(Boolean);
+  const lay = tod => layers.map(k => fitSet3(k, tod)).filter(q => q && q[n]).map(q => q[n]);
   ctx.save(); ctx.translate(P.x + (fr.shiver || 0) * s, Y(P.d) - dr.lift);
   if (fr.flip) ctx.scale(-1, 1);
-  if (old && f < 1) { ctx.globalAlpha = alpha; ctx.drawImage(old, -ax, -ay, w, h); if (fsOld && fsOld[n]) ctx.drawImage(fsOld[n], -ax, -ay, w, h); }   // lit the old way, the new light fading in over it
+  if (old && f < 1) { ctx.globalAlpha = alpha; ctx.drawImage(old, -ax, -ay, w, h); for (const im of lay(ST3.todOld)) ctx.drawImage(im, -ax, -ay, w, h); }   // lit the old way, the new light fading in over it
   ctx.globalAlpha = alpha * f; ctx.drawImage(img, -ax, -ay, w, h);
-  if (fs && fs[n]) ctx.drawImage(fs[n], -ax, -ay, w, h);                   // his clothes, over him
+  for (const im of lay(ST3.tod)) ctx.drawImage(im, -ax, -ay, w, h);         // his clothes, then the pack, then what's in his mouth
   ctx.restore();
   return true;
 }
 // his clothes (render_variants.py layer=1): for each of his frames, the outfit and the harness over it, cut where he hides
-// them; the set for an outfit and time of day loads the first time it's wanted (until then he's drawn without it)
+// them; the set for an outfit and time of day loads the first time it's wanted (until then he's drawn without it).
+// The pack and the ball / card in his mouth are layers the same way (for the frames he carries them in).
+const layerReady3 = (k, n) => !!(ST3.meta && ST3.meta.fits && ST3.meta.fits[k] && ST3.meta.fits[k][n] && (fitSet3(k, ST3.tod) || {})[n]);
 function fitSet3(fit, tod) {
   const F = ST3.meta && ST3.meta.fits && ST3.meta.fits[fit]; if (!F || !tod) return null;
   const k = tod + '/' + fit; if (k in ST3.fit) return ST3.fit[k];

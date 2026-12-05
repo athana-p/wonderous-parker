@@ -88,6 +88,20 @@ def cloth(name, col='#ffffff', png=None, proj='body', rough=0.86, sheen=0.6, bum
     return m
 
 
+def striped(name, c1, c2, scale=26.0, axis='Z'):
+    """cloth in bands of two colours (horizontal stripes in the object's own space)"""
+    m, nt, b = lib._mat(name)
+    b.inputs['Roughness'].default_value = 0.7; b.inputs['Sheen Weight'].default_value = 0.6; b.inputs['Coat Weight'].default_value = 0.15
+    co = lib._objcoords(nt); wv = nt.nodes.new('ShaderNodeTexWave'); wv.wave_type = 'BANDS'; wv.bands_direction = axis; wv.inputs['Scale'].default_value = scale
+    nt.links.new(co, wv.inputs['Vector'])
+    r = nt.nodes.new('ShaderNodeValToRGB'); r.color_ramp.interpolation = 'CONSTANT'; r.color_ramp.elements[0].color = lin(c1); r.color_ramp.elements[1].position = 0.55; r.color_ramp.elements[1].color = lin(c2)
+    nt.links.new(wv.outputs['Fac'], r.inputs['Fac']); nt.links.new(r.outputs['Color'], b.inputs['Base Color'])
+    n = nt.nodes.new('ShaderNodeTexNoise'); n.inputs['Scale'].default_value = 220.0; nt.links.new(co, n.inputs['Vector'])
+    bp = nt.nodes.new('ShaderNodeBump'); bp.inputs['Strength'].default_value = 0.2; bp.inputs['Distance'].default_value = 0.003
+    nt.links.new(n.outputs['Fac'], bp.inputs['Height']); nt.links.new(bp.outputs['Normal'], b.inputs['Normal'])
+    return m
+
+
 # ---------- the pieces ----------
 def body_of(P): return bpy.data.objects['pk_body']
 def coat(P, name, mat, hem=0.03, cape=False, neck=0.035):
@@ -245,19 +259,18 @@ def pharaoh(P, T):        # 5. Egypt: a broad collar of gold and turquoise beads
     for i, (col, off, dn) in enumerate((('#f2c14e', 0.0, 0.0), ('#2bb3b1', 0.006, 0.035), ('#f2c14e', 0.012, 0.07), ('#2f4a8a', 0.016, 0.1), ('#f2c14e', 0.02, 0.125))):
         out.append(band(body, f'pk_fit_usekh{i}', glossy(f'fit_us{i}', col, rough=0.35, coat=0.4) if col == '#f2c14e' else felt(f'fit_us{i}', col, bump=0.1), P['pivot'],
                         [(NC - NA * (0.02 + dn), NA), (NC - NA * (0.055 + dn), -NA)], keep=lambda c, n: n.z > -0.6, thick=0.008, lift=LIFT + off))
-    # the nemes: a striped cloth over his head, ears tucked in, lappets down the sides
-    H = P['head']
-    def paint(d, w, h):
-        for k in range(0, w, 30): d.rectangle((k, 0, k + 14, h), fill='#2f4a8a')
-    png = sheet(f'{T}/fit_nemes.png', '#f2c14e', paint, 512, 256)
-    nm = vinyl('fit_nemes', '#f2c14e', rough=0.5, coat=0.2, decal=(png, 0, 0.1, 1.0, 1.0))
-    nm2 = cloth('fit_nemesS', png=None, col='#f2c14e')
-    hood = blob('pk_fit_nemes', [('ell', (0, -0.03, 0.08), (0.34, 0.3, 0.3)), ('ell', (0.24, 0.02, -0.12), (0.08, 0.1, 0.2)), ('ell', (-0.24, 0.02, -0.12), (0.08, 0.1, 0.2))], nm, parent=H)
-    for e in P['ears']: e.scale = (0.01, 0.01, 0.01)            # (tucked under the cloth)
-    band_ = prim('torus', 'pk_fit_nemesB', glossy('fit_gold', '#f2c14e', rough=0.3, coat=0.5), (0, 0.0, 0.1), (1.04, 0.95, 0.6), (0.25, 0, 0), H, major_radius=0.32, minor_radius=0.018, major_segments=64, minor_segments=12)
+    # the nemes: a striped cloth over his head (ears tucked in) that flares out into wide wings past his cheeks, two
+    # lappets hanging down in front of his shoulders, a tail at the back; a gold band across his brow, a little cobra
+    H = P['head']; nm = striped('fit_nemes', '#f2c14e', '#2f4a8a', 5.5)
+    hood = blob('pk_fit_nemes', [('ell', (0, -0.04, 0.07), (0.335, 0.3, 0.29)),
+                                 ('ell', (0.3, -0.07, -0.13), (0.07, 0.17, 0.25), (0, -0.4, 0)), ('ell', (-0.3, -0.07, -0.13), (0.07, 0.17, 0.25), (0, 0.4, 0)),
+                                 ('ell', (0, -0.27, -0.12), (0.12, 0.07, 0.2))], nm, parent=H)
+    laps = [blob('pk_fit_lappet', [('ell', (sx * 0.2, 0.08, -0.33), (0.055, 0.03, 0.13), (0.25, sx * 0.25, 0))], nm, parent=H) for sx in (-1, 1)]
+    # (his ears poke out through it, as in the paper one: his plain frames have them, so they stay)
+    band_ = prim('torus', 'pk_fit_nemesB', glossy('fit_gold', '#f2c14e', rough=0.3, coat=0.5), (0, -0.02, 0.1), (1.04, 0.97, 0.55), (0.3, 0, 0), H, major_radius=0.32, minor_radius=0.016, major_segments=64, minor_segments=12)
     cob = head_pt(P, (0, 0.55, 0.85), 0.03)
     cobra = tube('pk_fit_cobra', [tuple(cob + Vector((0, -0.02, -0.03))), tuple(cob + Vector((0, 0.01, 0.0))), tuple(cob + Vector((0, 0.015, 0.04)))], 0.012, glossy('fit_gold2', '#f2c14e', rough=0.3, coat=0.5), H)
-    return out + [hood, band_, cobra]
+    return out + [hood, band_, cobra] + laps
 
 def penguin(P, T):        # 6. Antarctica: a penguin cape — black on his back, white on his chest; a black hood with eyes and an orange beak
     def paint(d, w, h):
@@ -317,12 +330,12 @@ def songkran(P, T):       # 9. Thailand, Songkran: a sky-blue shirt with pink hi
     out = [coat(P, 'pk_fit_coat', m)] + sleeves(P, cloth('fit_sgSl', '#3fa0e0'), felt('fit_sgCuff', '#1f6fae', bump=0.1))
     out.append(collar(P, 'pk_fit_collar', felt('fit_sgCol', '#1f6fae', bump=0.1), w=0.025))
     H = P['head']; lens = glossy('fit_lens', '#1a1a22', rough=0.12, coat=1.0); frame = glossy('fit_frame', '#1a1a22', rough=0.3)
-    eyes = [o for o in bpy.data.objects if o.name.startswith('pk_eye') and o.parent == H]
-    for e in eyes:
-        p = Vector(e.location); n = (p - Vector((0, -0.05, 0))).normalized()
+    eyes = [surf(P['headm'], (0, 0, 0), (sx * 0.5, 0.86, 0.07), -0.012) for sx in (-1, 1)]      # where parker.py puts the eyes (closed-eye faces have no eye objects)
+    for p in eyes:
+        n = (p - Vector((0, -0.05, 0))).normalized()
         out.append(prim('cyl', 'pk_fit_lens', lens, tuple(p + n * 0.03), (0.06, 0.06, 0.008), n.to_track_quat('Z', 'Y').to_euler(), H, vertices=32, bevel=0.004))
     if len(eyes) == 2:
-        a, b = [Vector(e.location) for e in eyes]; m_ = (a + b) / 2 + Vector((0, 0.06, 0.02))
+        a, b = eyes; m_ = (a + b) / 2 + Vector((0, 0.06, 0.02))
         out.append(tube('pk_fit_bridge', [tuple(a + (m_ - a) * 0.4 + Vector((0, 0.03, 0.01))), tuple(m_), tuple(b + (m_ - b) * 0.4 + Vector((0, 0.03, 0.01)))], 0.006, frame, H))
         for p in (a, b):
             sx = 1 if p.x > 0 else -1
@@ -346,12 +359,24 @@ def raincoat(P, T):       # 10. New Zealand: a yellow rain jacket with toggles; 
 
 def tiedye(P, T):         # 11. Yunnan: a Dali tie-dye cape — indigo with white blooms; a sprig of red camellias by his ear
     def paint(d, w, h):
+        from PIL import ImageFilter
         import random; R = random.Random(5)
-        for _ in range(22):
-            x, y, r = R.random() * w, R.random() * h, 26 + R.random() * 16
-            for k in range(8):
-                t = k / 8 * 2 * math.pi; d.ellipse((x + math.cos(t) * r - 9, y + math.sin(t) * r - 9, x + math.cos(t) * r + 9, y + math.sin(t) * r + 9), fill='#e8eef8')
-            d.ellipse((x - 8, y - 8, x + 8, y + 8), fill='#e8eef8')
+        im = Image.new('L', (w, h), 0); dd = ImageDraw.Draw(im)
+        for _ in range(11):                    # big uneven blooms: a ring of blotchy petals, a hollow, a dot; fine creases out from them
+            x, y, r = R.random() * w, R.random() * h, 42 + R.random() * 40; n = R.choice((5, 6, 7, 8)); a0 = R.random() * 6.3
+            for k in range(n):
+                t = a0 + k / n * 2 * math.pi + R.uniform(-0.25, 0.25); rr = r * R.uniform(0.75, 1.15); pr = r * R.uniform(0.28, 0.42)
+                dd.ellipse((x + math.cos(t) * rr - pr, y + math.sin(t) * rr - pr * 0.8, x + math.cos(t) * rr + pr, y + math.sin(t) * rr + pr * 0.8), fill=R.randint(170, 240))
+                dd.line([(x + math.cos(t) * rr * 0.45, y + math.sin(t) * rr * 0.45), (x + math.cos(t) * rr * 0.8, y + math.sin(t) * rr * 0.8)], fill=200, width=3)
+            dd.ellipse((x - r * 0.22, y - r * 0.22, x + r * 0.22, y + r * 0.22), fill=230); dd.ellipse((x - r * 0.1, y - r * 0.1, x + r * 0.1, y + r * 0.1), fill=60)
+            for _ in range(4):                 # creases
+                t = R.random() * 6.3; L = r * R.uniform(1.3, 1.9)
+                dd.line([(x + math.cos(t) * r * 1.1, y + math.sin(t) * r * 1.1), (x + math.cos(t) * L, y + math.sin(t) * L)], fill=140, width=2)
+        for _ in range(60):                    # little white specks between them
+            x, y, r = R.random() * w, R.random() * h, R.uniform(3, 8); dd.ellipse((x - r, y - r, x + r, y + r), fill=R.randint(120, 200))
+        im = im.filter(ImageFilter.GaussianBlur(3.2))
+        base = Image.new('RGBA', (w, h), '#2b4a8c'); white = Image.new('RGBA', (w, h), '#e8eef8')
+        d._image.paste(Image.composite(white, base, im))
     m = cloth('fit_tiedye', png=sheet(f'{T}/fit_tiedye.png', '#2b4a8c', paint), sheen=0.7)
     out = [coat(P, 'pk_fit_coat', m, hem=-0.05, cape=True)]
     out += flower(P, 'pk_fit_cam1', (0.85, 0.0, 0.6), ['#d42a3a'] * 6, '#f7d34a', 0.045)

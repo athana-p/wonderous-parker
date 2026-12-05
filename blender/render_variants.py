@@ -174,7 +174,7 @@ if 'pk' in PARTS:
                             if o.name.startswith('pk_') and o.type == 'MESH': o.is_holdout = not outfits.on_top(o.name, FIT)
                         bpy.data.objects['catcher'].hide_render = True
                         fd = os.path.join(d, 'fit_' + FIT); os.makedirs(fd, exist_ok=True)
-                        render(os.path.join(fd, f'{name}.png'), 8 if QUICK else 48); meta.setdefault('fits', {}).setdefault(FIT, {})[name] = 1
+                        render(os.path.join(fd, f'{name}.png'), 8 if QUICK else 32); meta.setdefault('fits', {}).setdefault(FIT, {})[name] = 1
                         continue
                     render(os.path.join(dd, f'pk_{name}.png'), 8 if QUICK else 64); meta['pk']['frames'][name] = 1
                     nose, head = bpy.data.objects['pk_nose'].matrix_world.translation, P['head'].matrix_world.translation

@@ -659,11 +659,12 @@ function drawScene() {
       P.prevLift = dr.lift;
       const goin = P.mode === 'goin' ? clamp((TT - P.t0) / 0.5) : 0;     // the rendered frames carry their own soft shadow
       const fr3 = ST3.pkSet && parkerFrame3(dr), view3 = fr3 ? heldView3(fr3.n) : 'side', held = heldItems3(dr);
-      let heldDone = false;
-      if (view3 === 'back' && held.length) heldDone = drawHeld3(ctx, held, view3);      // walking away: behind his head
-      if (!drawParker3(ctx, dr, 1 - goin, 1 - 0.3 * goin)) drawSprite(sprite(dr.key), P.x, Y(P.d) - dr.lift, { sx: dr.sx, scale: s * (1 - 0.3 * goin), alpha: 1 - goin });
+      const lay3 = fr3 ? held.filter(it => /^(ball|card)$/.test(it) && layerReady3(it, fr3.n)) : [], rest = held.filter(it => !lay3.includes(it));   // rendered in his mouth
+      let heldDone = held.length > 0 && !rest.length;
+      if (view3 === 'back' && rest.length) heldDone = drawHeld3(ctx, rest, view3);      // walking away: behind his head
+      if (!drawParker3(ctx, dr, 1 - goin, 1 - 0.3 * goin, [P.pack && 'pack', ...lay3])) drawSprite(sprite(dr.key), P.x, Y(P.d) - dr.lift, { sx: dr.sx, scale: s * (1 - 0.3 * goin), alpha: 1 - goin });
       if (P.mode === 'turn') ART.draw('fx.glow', ctx, P.x, Y(P.d) - 50 * s, 46, '255,240,200', 0.5);
-      if (view3 !== 'back' && held.length) heldDone = drawHeld3(ctx, held, view3);
+      if (view3 !== 'back' && rest.length) heldDone = drawHeld3(ctx, rest, view3);
       const mouth = heldDone ? null : anchor3('mouth');     // (no rendered held things: the paper ones, at the frame's mouth or the paper offsets)
       if (!heldDone && P.hold === 'twig' && !/^(twigput)$/.test(P.mode)) drawSprite(sprite('item.twig|0.55'), mouth ? mouth[0] + 8 * P.face * s : P.x + (P.mode === 'sniff' ? 66 : 70) * P.face * s * Math.abs(dr.sx), mouth ? mouth[1] + 6 * s : Y(P.d) - (P.mode === 'sniff' ? 26 : 56) * s - dr.lift, { scale: s, sx: P.face, rot: 0.1 });
       if (!heldDone && P.hold === 'ball' && !/^(sit|present|wag|tilt|sigh)$/.test(P.mode)) drawSprite(sprite('item.ball|0.42'), mouth ? mouth[0] + 4 * P.face * s : P.x + (P.mode === 'pickup' ? 66 : 70) * P.face * s * Math.abs(dr.sx), mouth ? mouth[1] + 10 * s : Y(P.d) - (P.mode === 'pickup' ? 26 : 56) * s - dr.lift, { scale: s, rot: BALL.rot });   // the ball in his mouth

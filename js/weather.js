@@ -32,6 +32,7 @@ function weatherAt(t, useForce = true) {
   for (const k in odds) { u -= odds[k]; if (u <= 0) { kind = k; break; } }
   let heavy = kind === 'rain' && hash1(idx, 37) < HEAVY_RAIN;
   if (kind === 'fog' && !(h >= FOG_HOURS[0] && h < FOG_HOURS[1])) kind = 'cloudy';
+  if (!fk && d.getMonth() === 11 && (d.getDate() === 24 || d.getDate() === 25)) { kind = 'snow'; heavy = false; }   // a white Christmas, always (the user's wish)
   if (fk) { kind = fk === 'heavy' ? 'rain' : fk; heavy = fk === 'heavy'; }
   const hot = season === 'summer' && kind === 'sunny' && h >= HOT_HOURS[0] && h < HOT_HOURS[1];
   const look = kind === 'snow' ? 'snow' : season;       // snow covers the ground while it snows

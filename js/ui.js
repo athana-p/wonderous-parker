@@ -193,7 +193,7 @@ function renderWardrobe(body) {
   if (!S.wardrobe.owned.length) { body.append(el('p', 'note center', T('wardrobe.empty'))); return; }
   body.append(el('p', 'note center', T('wardrobe.note')));
   const grid = el('div', 'fit-grid');
-  for (const id of [null, ...OUTFIT_SHOP.map(o => o.id).filter(outfitOwned)]) {
+  for (const id of [null, ...[...OUTFIT_SHOP.map(o => o.id), ...GIFT_OUTFITS].filter(outfitOwned)]) {
     const b = el('button', 'fit-cell' + (on === id ? ' on' : '')); b.append(outfitIcon(id, 64), el('span', '', id ? T('fit.' + id) : T('wardrobe.none')));
     b.onclick = () => { if (setOutfit(id)) renderPanel(); };
     grid.append(b);

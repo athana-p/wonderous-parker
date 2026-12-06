@@ -91,7 +91,9 @@ function frameCard3(r, a, s) {
 // Parker indoors: his yard frames, sized for the floor row he's in (the room's camera sees him from nearly the same height)
 function room3ParkerAt(sx, sy, k) {
   const m = ST3.meta.room, s = k / ROOM_K * m.K_MID / (ST3.meta.cam.f / SPOT_D3 / PX3), tod = ST3.tod || TOD;
-  return [sx, sy, s, tod === 'night' ? ['#ffbe7a', 0.24] : null];             // (his night frames are moonlit: indoors the lamp is warm)
+  // at night his frames are moonlit (bluish, faded, hardly a shadow): indoors under the lamps he wears the warm evening ones
+  // (loaded the first time he's indoors at night; until then the night ones)
+  return [sx, sy, s, null, tod === 'night' ? { set: pkLoad3('dusk'), tod: 'dusk' } : null];
 }
 // the whole room (instead of the paper one) — false until its pictures have come
 function drawRoom3() {
@@ -106,6 +108,7 @@ function drawRoom3() {
   room3Layers(ctx, set, g, R, ROOM3.old ? f : 1);
   drawDecorScene(g, R, () => {
     const dr = parkerDrawing(), [sx, sy, k] = roomParkerScreen(), x = sx + cam;
+    if ((ST3.tod || TOD) === 'night') ART.draw('live.shadow.parker', ctx, x, sy + 1, (isLying() ? 64 : 46) * k, 6 * k, 0.55 / (1 + dr.lift / 34));   // (under the lamps: a soft shadow right under him)
     if (!drawParker3(ctx, dr, 1, 1, [P.pack && 'pack'].filter(Boolean), room3ParkerAt(x, sy, k))) drawSprite(sprite(dr.key), x, sy - dr.lift, { sx: dr.sx, scale: k });
   });
   if (noteOnBed()) { const a = decorAnchor(decorBed(), g); drawNoteAt(ctx, a[0] + 28, a[1] - 14, a[2]); }      // a note waiting on his bed

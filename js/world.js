@@ -17,7 +17,7 @@ function packItem(id) {
   if (S.pack[slot]) S.inv[S.pack[slot]] = (S.inv[S.pack[slot]] || 0) + 1;
   S.inv[id]--; S.pack[slot] = id;
   // he decides when to go: the player never does
-  if (slot === 'food' && !S.leaveAt) S.leaveAt = notAtBedtime(Clock.now() + rnd(TRIP.decideMinutes) * 60000);
+  if (slot === 'food' && !S.leaveAt) { S.leaveAt = notOnStayDay(notAtBedtime(Clock.now() + rnd(TRIP.decideMinutes) * 60000)); if (stayDayAt(Clock.now()) && typeof stayCoax === 'function') stayCoax(); }   // (not today: see js/festivals.js)
   writeSave(S);
 }
 // he never sets off while he's asleep: a time in his bedtime moves to the next morning, 06:00–08:00
@@ -40,7 +40,9 @@ function pickDest(charm) {
   return pool[Math.floor(Math.random() * pool.length)].id;
 }
 function startTrip(at) {
-  const food = S.pack.food || 'onigiri', charm = S.pack.charm, hours = rnd(ITEM[food].hours), dur = hours * 3600000;
+  const food = S.pack.food || 'onigiri', charm = S.pack.charm; let hours = rnd(ITEM[food].hours), dur = hours * 3600000;
+  const stay = stayDayBetween(at, at + dur + 7 * 3600000), hurry = stay != null && stay + 7 * 3600000 < at + dur;      // a stay day comes first: home by 7 that morning
+  if (hurry) { dur = stay + 7 * 3600000 - at; hours = dur / 3600000; if (hours < 2) return false; }
   const dest = pickDest(charm), r = Math.random();
   const n = r < TRIP.cards.none ? 0 : (r < TRIP.cards.none + TRIP.cards.two && hours >= TRIP.cards.twoMinHours) ? 2 : 1;
   const cards = [...Array(n)].map(() => at + dur * rnd([0.2, 0.9])).sort((a, b) => a - b);
@@ -48,7 +50,7 @@ function startTrip(at) {
   // a friend lives here? maybe they meet. The first time, a "we met" card comes in the post partway through.
   const fid = friendAt(dest), friend = fid && Math.random() < TRIP.friendChance ? fid : null;
   const meetAt = friend && !(S.friends[friend] && S.friends[friend].card) ? at + dur * rnd([0.15, 0.5]) : null;
-  S.trip = { dest, food, charm, leaveAt: at, returnAt: at + dur, cards, souvenir, friend, meetAt };
+  S.trip = { dest, food, charm, leaveAt: at, returnAt: at + dur, cards, souvenir, friend, meetAt, hurry: hurry || undefined };
   S.pack = { food: null, charm: null }; S.leaveAt = null;
 }
 function endTrip(at) {
@@ -58,7 +60,7 @@ function endTrip(at) {
     const f = metFriend(t.friend, at), toy = FRIEND_TOY[t.friend]; f.count++;
     if (toy && f.count >= 2 && !S.toys.includes(toy)) { S.toys.push(toy); S.toyPos[toy] = { ...TOY_SPOTS[toy] }; S.toyNote = { friend: t.friend, toy }; }   // with a little note
   }
-  S.homeSay = { dest: t.dest, friend: t.friend || null };     // he says something about it once he's home and awake
+  S.homeSay = t.hurry ? { hurry: true } : { dest: t.dest, friend: t.friend || null };     // he says something about it once he's home and awake (or that he hurried back for today)
   S.lastDest = t.dest; S.trip = null; S.backAt = at; if (!S.been[t.dest]) S.been[t.dest] = at;      // (the notes about a place need him to have been)
   return got;
 }
@@ -67,7 +69,12 @@ function metFriend(id, at) { return S.friends[id] = S.friends[id] || { metAt: at
 // catch the world up to `now` (also used after the game was closed). Returns what happened, in order.
 function advanceWorld(now) {
   const ev = [];
-  if (!S.trip && S.pack.food && S.leaveAt && now >= S.leaveAt) { const at = S.leaveAt; startTrip(at); ev.push({ type: 'leave', at }); }
+  if (!S.trip && S.pack.food && S.leaveAt && now >= S.leaveAt && stayDayAt(S.leaveAt)) { S.leaveAt = notOnStayDay(S.leaveAt); if (now < S.leaveAt) ev.push({ type: 'stay', at: now }); }   // not today
+  for (let i = 0; i < 6 && !S.trip && S.pack.food && S.leaveAt && now >= S.leaveAt; i++) {
+    const at = S.leaveAt;
+    if (startTrip(at) === false) S.leaveAt = notOnStayDay(stayDayBetween(at, at + 9 * 3600000) + 12 * 3600000);   // (it would be a very short trip: he goes after the day)
+    else ev.push({ type: 'leave', at });
+  }
   if (S.trip) {
     const t = S.trip;
     if (t.meetAt && t.meetAt <= now) { metFriend(t.friend, t.meetAt); S.mail.push({ dest: 'meet-' + t.friend, meet: t.friend, at: t.meetAt }); t.metAt = t.meetAt; t.meetAt = null; ev.push({ type: 'card', at: now }); }

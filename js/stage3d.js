@@ -126,6 +126,7 @@ function drawYard3(ctx, set, alpha) {
   if (set.far) ctx.drawImage(set.far, -200 - CAM3.x * CAM3.PAR, top, w, h);
   if (WX && WX.kind === 'fog') drawFog3(ctx, top);
   ctx.drawImage(set.near, -200 - CAM3.x, top, w, h);
+  drawFestBack3(ctx, set);                                      // a birthday's balloons, behind the house (js/fest3d.js)
   if (!HOUSEFX.on) drawHouse3(ctx, set, houseLevel());          // (while a new one goes up, drawHouseBuild3 draws it)
   ctx.restore();
 }
@@ -342,13 +343,14 @@ function drawHeld3(ctx, items, view) {
 const HELD3 = ['card', 'ball', 'twig', 'duck', 'rope'];       // (and the bone while he chews, lying)
 function held3(key) { const a = key.split('|'); return a[0] === 'parker.sit' && HELD3.includes(a[5]) ? a[5] : a[0] === 'parker.lie' && a[3] === 'bone' ? 'bone' : null; }
 function parkerCenter3() { const h = anchor3('head'); return h ? [h[0], (h[1] + Y(P.d) - ST3.last.lift) / 2] : null; }
-function drawParker3(ctx, dr, alpha = 1, scaleMul = 1, extra = [], at = null) {      // extra: more layers over him (the pack, the ball or card in his mouth); at: [x, y, size] (indoors)
-  const set = ST3.pkSet, fr = parkerFrame3(dr); if (!set || !fr) { ST3.last = null; return !!(set && !fr); }
+function drawParker3(ctx, dr, alpha = 1, scaleMul = 1, extra = [], at = null) {      // extra: more layers over him (the pack, the ball or card in his mouth); at: [x, y, size, tint, { set, tod }] (indoors)
+  const fr = parkerFrame3(dr), ov = at && at[4] && at[4].set && at[4].set.idle0 ? at[4] : null;   // (another time of day's frames: indoors at night)
+  const set = ov ? ov.set : ST3.pkSet; if (!set || !fr) { ST3.last = null; return !!(set && !fr); }
   const img = set[fr.n] || set.idle0; if (!img) { ST3.last = null; return true; }      // (his first frames still on the way: a moment without him)
   const s = (at ? at[2] : depthScale(P.d)) * scaleMul, c = ST3.meta.pk.crop, spot = ST3.meta.spot;
   const ax = (spot[0] - c[0]) / PX3 * s, ay = (spot[1] - c[1]) / PX3 * s, w = img.width / PX3 * s, h = img.height / PX3 * s;
   ST3.last = { n: set[fr.n] ? fr.n : 'idle0', flip: fr.flip, s, lift: dr.lift };
-  const old = ST3.pkOld && (ST3.pkOld[fr.n] || ST3.pkOld.idle0), f = old ? fade3() : 1;
+  const old = !ov && ST3.pkOld && (ST3.pkOld[fr.n] || ST3.pkOld.idle0), f = old ? fade3() : 1;
   const n = ST3.last.n, layers = [S.wardrobe && S.wardrobe.on, ...extra].filter(Boolean);
   const lay = tod => layers.map(k => fitSet3(k, tod)).filter(q => q && q[n]).map(q => q[n]);
   ctx.save(); ctx.translate((at ? at[0] : P.x) + (fr.shiver || 0) * s, (at ? at[1] : Y(P.d)) - dr.lift);
@@ -362,7 +364,7 @@ function drawParker3(ctx, dr, alpha = 1, scaleMul = 1, extra = [], at = null) { 
     ctx.drawImage(c, -ax, -ay, w, h);
   };
   if (old && f < 1) put([old, ...lay(ST3.todOld)], alpha);   // lit the old way, the new light fading in over it
-  put([img, ...lay(ST3.tod)], alpha * f);                     // his clothes, then the pack, then what's in his mouth
+  put([img, ...lay(ov ? ov.tod : ST3.tod)], alpha * f);                     // his clothes, then the pack, then what's in his mouth
   ctx.restore();
   return true;
 }
@@ -410,6 +412,7 @@ function drawHouse3(ctx, set, lv, sx = 1, sy = 1, alpha = 1) {
   ctx.save(); ctx.globalAlpha *= alpha;
   if (sx !== 1 || sy !== 1) { ctx.translate(bx, by); ctx.scale(sx, sy); ctx.translate(-bx, -by); }
   ctx.drawImage(img, c[0] / PX3 - 200 - CAM3.x, top + c[1] / PX3, img.width / PX3, img.height / PX3);
+  houseDeco3(ctx, set, lv, c[0] / PX3 - 200 - CAM3.x, top + c[1] / PX3);      // a festival's wreath / couplets and lanterns (js/fest3d.js)
   ctx.restore();
 }
 // Parker napping just inside his door, his head out (awake: peeking at you; otherwise eyes shut)

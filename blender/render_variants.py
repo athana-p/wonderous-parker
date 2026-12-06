@@ -248,9 +248,38 @@ if 'house' in PARTS:
         if f'{season}_{tod}' not in hm['looks']: hm['looks'].append(f'{season}_{tod}')
         json.dump(meta, open(os.path.join(OUT, 'meta.json'), 'w'))
 
+if 'deco' in PARTS:
+    # festival decorations on the house (blender/festive.py house_deco: the Christmas wreath, the Spring Festival couplets,
+    # 福 and lanterns), on their own over the house's picture: the same crop as the house layer for this season, everything
+    # else (the house too) cuts them where it stands in front. deco=xmas,cny
+    import festive
+    LV = int(ARGS.get('house', 3)); HO = bpy.data.objects['house']; hset = set([HO] + list(HO.children_recursive))
+    pts = [o.matrix_world @ Vector(c) for o in hset if o.type == 'MESH' and not o.hide_render for c in o.bound_box]
+    lo = Vector((min(p.x for p in pts) - 1.4, min(p.y for p in pts) - 1.6, 0)); hi = Vector((max(p.x for p in pts) + 1.6, max(p.y for p in pts), max(p.z for p in pts) + 0.05))
+    for o in bpy.data.objects:
+        if o.type == 'MESH': o.is_holdout = True
+    sc.render.film_transparent = True
+    hm = meta.setdefault('houses', {}).setdefault(str(LV), {})
+    for kind in ARGS.get('deco', 'xmas,cny').split(','):
+        made = festive.house_deco(kind, LV, HO, TEX); bpy.context.view_layer.update()
+        for o in made:
+            if o.type == 'MESH': o.is_holdout = False
+        lm = bpy.data.materials.get('fd_lanternM')
+        for tod in TODS:
+            look(tod)
+            glow_k = {'morning': 0.0, 'day': 0.0, 'dusk': 1.2, 'night': 2.2}[tod]        # the lanterns light up at dusk
+            if lm: b = lm.node_tree.nodes['Principled BSDF']; b.inputs['Emission Color'].default_value = lin('#ff5a3a'); b.inputs['Emission Strength'].default_value = glow_k
+            for o in made:
+                if o.type == 'LIGHT': o.data.energy = glow_k * 12
+            hm.setdefault('deco', {})[kind] = border(lo, hi)
+            render(os.path.join(OUT, f'deco_{kind}{LV}_{season}_{tod}.png'), 16 if QUICK else 64)
+        for o in made: bpy.data.objects.remove(o, do_unlink=True)
+        sc.render.use_border = False
+        json.dump(meta, open(os.path.join(OUT, 'meta.json'), 'w'))
+
 if 'props' in PARTS:
     # the yard's things (blender/props.py), each on its own at Parker's spot, lit for each time of day; like his frames
-    import props, visitors
+    import props, visitors, festive
     # only the snow and the light are needed: the rest of the yard is taken away (getting thousands of tiles and tufts ready
     # for every little render took far longer than the render itself)
     for o in list(bpy.data.objects):
@@ -260,7 +289,7 @@ if 'props' in PARTS:
     if not bpy.data.objects.get('catcher'):
         c = prim('cyl', 'catcher', None, (SPOT.x, SPOT.y, 0.001), (1.6, 1.6, 0.001), vertices=48); c.is_shadow_catcher = True
     sc.render.film_transparent = True
-    CAT = props.catalog(); CAT.update(visitors.catalog()); only = ARGS.get('frames', '').split(',') if ARGS.get('frames') else None
+    CAT = props.catalog(); CAT.update(visitors.catalog()); CAT.update(festive.catalog()); only = ARGS.get('frames', '').split(',') if ARGS.get('frames') else None
     meta.setdefault('props', {})
     for tod in TODS:
         look(tod); d = os.path.join(OUT, 'pk_' + tod); os.makedirs(d, exist_ok=True)
@@ -268,7 +297,7 @@ if 'props' in PARTS:
         for name, (build, half, tall, k) in CAT.items():
             if only and name not in only: continue
             props.clear(); G = build(SPOT.copy()); G.scale = (k, k, k)
-            bpy.data.objects['catcher'].hide_render = props.shadowless(name) or visitors.shadowless(name)      # (floating, flying, held: no shadow on the snow)
+            bpy.data.objects['catcher'].hide_render = props.shadowless(name) or visitors.shadowless(name) or festive.shadowless(name)      # (floating, flying, held: no shadow on the snow)
             bpy.context.view_layer.update()
             meta['props'][name] = border(SPOT + Vector((-half, -half, 0)), SPOT + Vector((half, half, tall)))
             render(os.path.join(d, f'pp_{name}.png'), 8 if QUICK else 48)

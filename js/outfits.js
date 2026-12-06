@@ -214,6 +214,19 @@ function feltHat(c, view) {
   c.restore();
 }
 
+// Christmas (a present on Christmas Day, js/fest3d.js): a red cape with a white fur edge; a Santa hat with a white pompom
+function santaTorso(c, g, region) {
+  piece(c, rectP(-200, -300, 400, 400), '#c8322e', { mul: 0.45, scr: 0.15 });
+  edge(c, region, 7, '#fbf8f3'); const r = rng(77); c.save(); c.clip(region); for (let k = 0; k < 40; k++) piece(c, circ(-120 + r() * 240, -170 + r() * 190, 1.2), '#d84a44', { mul: 0.2 }); c.restore();
+}
+function santaHat(c, view) {
+  c.save(); if (view === 'side') { c.translate(-10, -50); c.rotate(-0.22); } else c.translate(2, -54);
+  const cone = new Path2D(); cone.moveTo(-42, 4); cone.quadraticCurveTo(-30, -40, 6, -52); cone.quadraticCurveTo(40, -50, 52, -28); cone.quadraticCurveTo(28, -26, 40, 4); cone.closePath();
+  fp(c, cone, '#c8322e', { sh: 0.2 });
+  fp(c, rectP(-47, -2, 94, 15), '#fbf8f3', { sh: 0.12 }); fp(c, circ(54, -26, 11), '#fbf8f3', { sh: 0.15 });
+  c.restore();
+}
+
 // a band along the edge of the garment (the region's outline, inside the clip): its hem and seams
 function edge(c, region, w, col) { c.save(); c.strokeStyle = col; c.lineWidth = w * 2; c.stroke(region); c.restore(); }
 
@@ -230,7 +243,9 @@ const OUTFITS = {
   raincoat:  { torso: raincoatTorso, sleeveCol: '#f4c430', sleeveTrim: '#d8a420', head: souwester },
   tiedye:    { torso: tiedyeTorso, head: camellias },
   bluecloth: { torso: bluecothTorso, sleeveCol: '#24407a', sleeveTrim: '#eef2f8', head: feltHat },
+  santa:     { torso: santaTorso, head: santaHat },                 // (not in the shop: Christmas brings it)
 };
+const GIFT_OUTFITS = ['santa'];
 // the layers, called from the poses
 function wearTorso(c, id, pose, body, part = 'body', g = OUTFIT_GEO[pose]) {
   const o = OUTFITS[id]; if (!o || !o.torso) return; const region = g.region();

@@ -624,12 +624,14 @@ function drawScene() {
   if (S.snowman) items.push({ d: S.snowman.d, snowman: true });
   for (const k in S.dishes) if (S.dishes[k]) items.push({ d: S.dishes[k].d, dish: k });
   if (MOVEIN.on && MOVEIN.phase !== 'bring') items.push({ d: MOVEIN.d, mig: true });
+  festItems(items);                               // a festival's tree, stocking, confetti cannon (js/fest3d.js)
   items.sort((a, b) => b.d - a.d);
   const now = Clock.now();
   for (const it of items) {
     if (it.note) { drawNoteAt(ctx, it.note.x, Y(it.note.d), depthScale(it.note.d)); continue; }
     if (it.mig) { drawMoveInGift(); continue; }
     if (it.sparrow) { drawVisitor(); continue; }
+    if (it.fest) { drawFestItem(ctx, it.fest); continue; }
     if (it.dish) { const q = S.dishes[it.dish]; if (!drawProp3(ctx, 'dish_' + it.dish, q.x, q.d, { k: DISH3_K })) drawSprite(sprite('prop.dish|' + it.dish), q.x, Y(q.d), { scale: depthScale(q.d) }); continue; }
     if (it.g) {
       const g = it.g, s = depthScale(g.d), tw = 0.5 + 0.5 * Math.sin(TT * 1.6 + g.id);
@@ -682,6 +684,7 @@ function drawScene() {
   drawBubbles();
   if (CHASE.on) ART.draw('live.leafBit', ctx, CHASE.season, CHASE.i, CHASE.x, CHASE.y, CHASE.rot, 1.9);
   drawFlyingKite();
+  drawFestConfetti(ctx);
   drawFX();
   drawSay();
   ctx.restore();                                  // (end of the panned yard)
@@ -707,6 +710,7 @@ cv.addEventListener('pointerdown', e => {
   for (const g of S.gifts) { const dd = Math.hypot(x - g.x, y - (Y(g.d) - 12)); if (dd < 30) cands.push([dd, () => (pickGift(g), true)]); }
   { const nd = noteHitYard(x, y); if (nd != null) cands.push([nd, () => (openNote(), true)]); }          // his note
   { const nt = nestTap(x, y); if (nt) cands.push(nt); }      // the sparrow's nest
+  { const ft = festTap(x, y); if (ft) cands.push(ft); }      // a birthday's confetti cannon (js/fest3d.js)
   for (const k in S.dishes) { const q = S.dishes[k]; if (!q) continue; const dd = Math.hypot(x - q.x, y - (Y(q.d) - 6)); if (dd < 26) cands.push([dd, () => dishTap(k)]); }   // a snack waiting
   if (!HOUSEFX.on && Math.abs(x - GIFTBOX.x) < 24 && y > Y(GIFTBOX.d) - 38 && y < Y(GIFTBOX.d) + 6) cands.push([Math.hypot(x - GIFTBOX.x, y - (Y(GIFTBOX.d) - 16)), () => { S.giftNew = false; openPanel('gifts'); return true; }]);
   if (pickNearest(toyCands(x, y, e.pointerId, cands))) return;
@@ -816,7 +820,7 @@ function boot() {
     Clock.tick(dt);
     if (TT > todAt) { todAt = TT + 1; worldTick(); wxCheck(); }
     if (TT > saveAt) { saveAt = TT + 15; writeSave(S); }
-    roomTick(); checkRub(); updateParker(dt); stage3dCamera(dt); if (PV.mode) drawPaperView(); updateBall(dt); updateVisitor(dt); updateBubbles(dt); updateYarn(dt); updateKite(dt); updateSprinkler(dt); updateChase(dt); updateWeather(dt, WX, V.H, TT); parkerExtras(); catPlayTick(); sayTick(); noteTick(); homeTick(); sealTick(); sleepZ(); updateFX(dt); drawScene();
+    roomTick(); checkRub(); updateParker(dt); stage3dCamera(dt); if (PV.mode) drawPaperView(); updateBall(dt); updateVisitor(dt); updateBubbles(dt); updateYarn(dt); updateKite(dt); updateSprinkler(dt); updateChase(dt); festTick(dt); updateWeather(dt, WX, V.H, TT); parkerExtras(); catPlayTick(); sayTick(); noteTick(); homeTick(); sealTick(); sleepZ(); updateFX(dt); drawScene();
     if (!window.READY) window.READY = true;
     requestAnimationFrame(loop);
   };
@@ -842,6 +846,7 @@ function worldTick() {
   tickSpawns();
   for (const e of advanceWorld(Clock.now())) {
     const live = Clock.now() - e.at < 2500 * Clock.speed;
+    if (e.type === 'stay') { if (live && P.present) stayCoax(); continue; }
     if (e.type === 'leave') { if (live && P.present) startDeparture(); else P.present = false; showToast('toast.left', 3500); }
     if (e.type === 'card') { showToast('toast.mail', 4000); SFX.mail(); fx({ type: 'glow', x: MAILBOX.x, y: Y(MAILBOX.d) - 106, life: 1.2, r: 60, rgb: '255,236,170' }); }
     if (e.type === 'home') {
@@ -1208,7 +1213,18 @@ function drawRainbowArc() {
 }
 // ---------- home from a trip: one short line in a little paper speech bubble above his head ----------
 const SAY = { on: false };
+// a stay-home day (js/festivals.js) and his bag is packed: he rolls over and says he doesn't want to go out today
+// (indoors or busy: he says it the next time he's out in the yard and free)
+function stayCoax() {
+  const id = stayDayAt(Clock.now()); if (!id || !P.present) return;
+  const key = 'say.stay.' + id;
+  if (P.inRoom || SAY.on || !parkerFree()) { S.homeSay = { key }; writeSave(S); return; }
+  setMode('belly', 3.5, { nextHeart: Infinity }); SFX.pop();
+  Object.assign(SAY, { on: true, key, t0: TT, until: TT + 4 + T_(key).length * (LANG === 'zh' ? 0.12 : 0.04), img: null, lang: null });
+}
 function sayKey(h) {
+  if (h.key) return h.key;
+  if (h.hurry) return 'say.hurry.' + (1 + Math.floor(Math.random() * 2));
   const pre = h.friend ? `say.fr.${h.friend}.` : `say.${h.dest}.`, ks = [1, 2, 3].map(i => pre + i).filter(k => STRINGS.zh[k]);
   return ks.length ? ks[Math.floor(Math.random() * ks.length)] : null;
 }

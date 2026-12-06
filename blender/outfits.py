@@ -386,6 +386,20 @@ def tiedye(P, T):         # 11. Yunnan: a Dali tie-dye cape — indigo with whit
     out.append(prim('sphere', 'pk_fit_leaf', leaf, tuple(p), (0.035, 0.016, 0.008), (0.3, 0.5, 0.8), P['head'], segments=12, ring_count=8))
     return out
 
+def santa(P, T):          # Christmas (the user's wish, 2026-12-06): a red felt cape trimmed with white fur, a fur collar; a Santa hat
+    red = felt('fit_santa', '#c8322e', '#b82a28', sheen=0.8, bump=0.3, scale=160); fur_ = felt('fit_santaFur', '#fbf8f3', '#f2eee8', sheen=1.0, sub=0.4, bump=0.9, scale=260)
+    out = [coat(P, 'pk_fit_coat', red, hem=-0.04, cape=True)]
+    out.append(hemband(P, 'pk_fit_hem', fur_, hem=-0.04, w=0.045, cape=True))
+    out.append(collar(P, 'pk_fit_furc', fur_, w=0.045))
+    H = P['head']; top = head_pt(P, (0, -0.15, 1), -0.07)
+    G = empty('pk_fit_hat', tuple(top), H, (-0.15, 0, 0)); out.append(G)
+    els = [('ell', (0, 0, 0.03), (0.19, 0.17, 0.1))] + [('ball', (0.025 * k * k * 0.25 + 0.0, -0.015 * k, 0.06 + 0.055 * k), 0.15 - 0.022 * k) for k in range(1, 6)]
+    out.append(blob('pk_fit_hatm', els, red, parent=G))                                       # a soft cone, flopping back a little
+    out.append(prim('torus', 'pk_fit_fold', fur_, (0, 0, -0.005), (1.0, 0.92, 1.5), parent=G, major_radius=0.185, minor_radius=0.035, major_segments=48, minor_segments=16))
+    out.append(prim('sphere', 'pk_fit_bobble', fur_, (0.16, -0.1, 0.31), (0.058,) * 3, parent=G, segments=24, ring_count=16))
+    return out
+
+
 def bluecloth(P, T):      # 12. Jiangnan: an indigo jacket printed with little white flowers, cloth knot buttons; a black felt "wu" hat
     def paint(d, w, h):
         for j, y in enumerate(range(10, h, 46)):
@@ -442,7 +456,7 @@ def held_card(P, T):
 
 
 FITS = dict(happi=happi, thai=thai, breton=breton, sweater=sweater, pharaoh=pharaoh, penguin=penguin, flower=flower_vest,
-            hanten=hanten, songkran=songkran, raincoat=raincoat, tiedye=tiedye, bluecloth=bluecloth, pack=travel_pack, ball=held_ball, card=held_card)
+            hanten=hanten, songkran=songkran, raincoat=raincoat, tiedye=tiedye, bluecloth=bluecloth, santa=santa, pack=travel_pack, ball=held_ball, card=held_card)
 EXTRA = ('pack', 'ball', 'card')         # not clothes: worn over them, no harness moved
 
 

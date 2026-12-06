@@ -29,5 +29,29 @@ function activeFestivals(now) {
   }
   return out;
 }
+// ---- the days he stays home, whatever is in his bag (the user's wish, 2026-12-06): the three birthdays, Christmas Day
+// and Chinese New Year's Eve. Packed food just waits in the bag: he sets off the next morning. On such a day he says so,
+// sweetly (rolling over, "don't wanna go out today~"); a trip that would still be going on that day is cut short so he
+// is home by 7 that morning.
+const STAY_FESTS = ['bday-parker', 'bday-sister', 'bday-mom', 'christmas'];
+const dateKey = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+function stayDayAt(t) {
+  const k = dateKey(t), y = new Date(t).getFullYear();
+  for (const id of STAY_FESTS) { const ds = festDays(FESTIVALS.find(f => f.id === id), y); if (ds && ds.includes(k)) return id; }
+  for (const yr of [y, y + 1]) { const ds = festDays(FESTIVALS.find(f => f.id === 'cny'), yr); if (ds && dateKey(dayStart(ds[0]) - 12 * 3600000) === k) return 'cnyeve'; }   // (the day before the first day)
+  return null;
+}
+// a time not on a stay day: the morning (06:00–08:00) after the stay day(s) it falls on
+function notOnStayDay(t) {
+  if (!stayDayAt(t)) return t;
+  const d = new Date(t); d.setHours(12, 0, 0, 0); while (stayDayAt(d.getTime())) d.setDate(d.getDate() + 1);
+  d.setHours(6, 0, 0, 0); return d.getTime() + Math.random() * 2 * 3600000;
+}
+// the start of the first stay day after `a` and before `b` (null if none)
+function stayDayBetween(a, b) {
+  const d = new Date(a); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + 1);
+  for (; d.getTime() < b; d.setDate(d.getDate() + 1)) if (stayDayAt(d.getTime() + 12 * 3600000)) return d.getTime();
+  return null;
+}
 // the first day of a festival in a given year (debug: jump there)
 function festFirstDay(id, year) { const ds = festDays(FESTIVALS.find(f => f.id === id), year); return ds ? dayStart(ds[0]) : null; }

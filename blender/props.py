@@ -310,14 +310,31 @@ def fx_sparkle(at):
     return G
 
 
+def snowflake(at, i):
+    """falling snow (the page drops them over the yard): soft white wool — a single puff, two or three stuck together,
+    and a little six-armed felt flake facing us. Sat in the middle of a box FLAKE wide and tall, so the cut-out is centred"""
+    G = group('flake', at); m = mat('flakeW', felt, '#fdfcfa', '#eef1f6', sheen=1.0, sub=0.6, bump=0.25, scale=120)
+    c = FLAKE / 2
+    if i == 3:
+        for k in range(3): ball('pp_flakeArm', m, (0, 0, c), 0.05, G, (1, 0.28, 0.2)).rotation_euler = (0, k * math.pi / 3, 0)
+        for k in range(6): ball('pp_flakeTip', m, (math.cos(k * math.pi / 3) * 0.045, -0.004, c + math.sin(k * math.pi / 3) * 0.045), 0.011, G)
+        ball('pp_flakeMid', m, (0, -0.006, c), 0.016, G)
+    else:
+        # (lumps to one side and below: two lumps on top looked like a little heart)
+        for x, z, r in (((0, 0, 0.036),), ((0.006, 0.006, 0.033), (-0.028, -0.02, 0.02)), ((0, 0.008, 0.031), (0.032, -0.006, 0.021), (-0.01, -0.03, 0.017)))[i]:
+            ball('pp_flakeB', m, (x, 0, c + z), r, G)
+    return G
+FLAKE = 0.13
+
+
 # rendered without a shadow on the snow: what floats, flies or is held in his mouth (the ball's shadow is drawn by the game)
 def shadowless(name):
-    return name in ('heart', 'z', 'puff', 'sparkle', 'kite', 'card') or name.startswith(('held_', 'ball'))
+    return name in ('heart', 'z', 'puff', 'sparkle', 'kite', 'card') or name.startswith(('held_', 'ball', 'flake'))
 
 
 # what the renderer makes: name -> (builder, box half-width, height, size) — the box is cropped around the prop at Parker's
 # spot; size: things are drawn bigger than life next to him (as the paper ones were), small things most
-SIZE = {'held_bone': 1.6, 'held_rope': 1.5, 'held_twig': 1.8, 'held_card': 2.0, 'held_duck': 1.5, 'ball': 1.5, 'duck': 1.5, 'bone': 1.6, 'bubbles': 1.4, 'rope': 1.5, 'kite': 1.3, 'sprinkler': 1.4, 'yarn': 1.4, 'temari': 1.6, 'giftbox': 1.3,
+SIZE = {'flake': 2.5, 'held_bone': 1.6, 'held_rope': 1.5, 'held_twig': 1.8, 'held_card': 2.0, 'held_duck': 1.5, 'ball': 1.5, 'duck': 1.5, 'bone': 1.6, 'bubbles': 1.4, 'rope': 1.5, 'kite': 1.3, 'sprinkler': 1.4, 'yarn': 1.4, 'temari': 1.6, 'giftbox': 1.3,
         'dish': 1.5, 'card': 2.0, 'twig': 1.8, 'gift': 2.2, 'snowman': 1.1, 'heart': 2.0, 'z': 2.0, 'puff': 2.0, 'sparkle': 2.0}
 def catalog():
     return {n: (b, h * size_of(n), t * size_of(n), size_of(n)) for n, (b, h, t) in _catalog().items()}
@@ -343,6 +360,7 @@ def _catalog():
              held_duck_s=(lambda at: toy_duck(at, math.radians(180)), 0.3, 0.45),
              held_bone_f=(lambda at: toy_bone(at, math.radians(-12)), 0.32, 0.2), held_rope_f=(lambda at: toy_rope(at, math.radians(-8)), 0.42, 0.2),
              held_twig_f=(lambda at: twig(at, math.radians(-6)), 0.3, 0.15), held_card_f=(card, 0.3, 0.35), held_duck_f=(lambda at: toy_duck(at, math.radians(-20)), 0.3, 0.45))
+    for i in range(4): C[f'flake{i}'] = (lambda at, i=i: snowflake(at, i), FLAKE / 2, FLAKE)
     for st in range(4):
         for k, m in enumerate((0.0, 0.4, 0.75) if st else (0.0,)):
             C[f'snowman{st}_{k}'] = (lambda at, st=st, m=m: snowman(at, st, m), 0.75, 1.3)

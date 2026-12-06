@@ -157,9 +157,9 @@ function yardPetals(c, Y, rb, n, covered = null) {
   for (let k = 0; k < n; k++) { const x = 20 + rb() * (SCENE_W - 40), y = Y(100 + rb() * 180), a = rb() * TAU; if (!covered || !covered(x, y)) piece(c, ell(x, y, 2.4, 1.4, a), k % 2 ? '#f6c3d2' : '#fbe1e8', { mul: 0.4 }); }
 }
 
-// ---------- moving weather: rain strips, paper snowflakes, blown leaves & petals, fog banks ----------
+// ---------- moving weather: rain strips, snowflakes (felt, or paper), blown leaves & petals, fog banks ----------
 // Everything here moves smoothly every frame (Parker is the one held on twos). Counts are kept low for phones.
-const WXP = { kind: null, drops: [], splashes: [], flakes: [], bits: [], fog: null, img: {}, res: 0 };
+const WXP = { kind: null, drops: [], splashes: [], flakes: [], bits: [], fog: null, img: {}, res: 0, FLAKE3: 1.15 };   // FLAKE3: the felt flakes' size against the paper ones
 const BIT_COLS = { spring: ['#f6bfd0', '#fbe0e7', '#f4a9c0'], summer: ['#5fa055', '#6fb062'], autumn: ['#e0893a', '#d2603e', '#e8b444'], winter: ['#a9845f', '#97754f'] };
 function wxSprites(res) {
   if (WXP.res === res) return WXP.img;
@@ -203,7 +203,7 @@ function newDrop(H, top) {
 }
 function newFlake(H, top) {
   const d = 70 + Math.random() * 240;
-  return { x: Math.random() * SCENE_W, y: top ? Math.random() * (H - d) : -10 - Math.random() * 40, gy: H - d, v: 18 + Math.random() * 22, ph: Math.random() * TAU, s: 0.6 + Math.random() * 0.6, i: Math.floor(Math.random() * 3), land: 0 };
+  return { x: Math.random() * SCENE_W, y: top ? Math.random() * (H - d) : -10 - Math.random() * 40, gy: H - d, v: 18 + Math.random() * 22, ph: Math.random() * TAU, s: 0.6 + Math.random() * 0.6, i: Math.floor(Math.random() * 4), land: 0 };
 }
 function newBit(H, wind, top) {
   const dir = 1;
@@ -254,9 +254,10 @@ function drawWeather(ctx, wx, H, t, res) {
     for (const s of WXP.splashes) { const u = s.age / 0.28; ctx.globalAlpha = 1 - u; ctx.beginPath(); ctx.ellipse(s.x, s.y, 2 + u * 6, 0.8 + u * 1.6, 0, Math.PI, TAU); ctx.stroke(); }
     ctx.globalAlpha = 1;
   }
-  for (const f of WXP.flakes) {
-    const s = 14 * f.s; ctx.globalAlpha = f.land ? clamp(1 - f.land / 1.2) : 1;
-    ctx.drawImage(img.flake[f.i], f.x - s / 2, f.y - s / 2, s, s);
+  for (const f of WXP.flakes) {           // the felt ones (rendered: js/stage3d.js), or the paper ones
+    const s = 14 * f.s, im3 = typeof propImg3 === 'function' && propImg3('flake' + f.i); ctx.globalAlpha = f.land ? clamp(1 - f.land / 1.2) : 1;
+    if (im3) { const w = s * WXP.FLAKE3, h = w * im3.height / im3.width; ctx.drawImage(im3, f.x - w / 2, f.y - h / 2, w, h); }
+    else ctx.drawImage(img.flake[f.i % 3], f.x - s / 2, f.y - s / 2, s, s);
   }
   ctx.globalAlpha = 1;
   const bits = img.bit[WXP.season || 'spring'];

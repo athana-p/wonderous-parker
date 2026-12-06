@@ -618,6 +618,7 @@ function drawScene() {
   if (P.present) items.push({ d: P.d, parker: true });
   for (const g of S.gifts) items.push({ d: g.d, g });
   if (VIS.on && VIS.kind !== 'sparrow') items.push({ d: VIS.d, vis: true });
+  if (VIS.on && VIS.kind === 'sparrow') items.push({ d: sparrowDepth(), sparrow: true });     // in turn with him and the things on the lawn
   if (!HOUSEFX.on) items.push({ d: GIFTBOX.d, box: true });
   const ns = !HOUSEFX.on && noteYardSpot(); if (ns) items.push({ d: ns.d, note: ns });
   if (S.snowman) items.push({ d: S.snowman.d, snowman: true });
@@ -628,6 +629,7 @@ function drawScene() {
   for (const it of items) {
     if (it.note) { drawNoteAt(ctx, it.note.x, Y(it.note.d), depthScale(it.note.d)); continue; }
     if (it.mig) { drawMoveInGift(); continue; }
+    if (it.sparrow) { drawVisitor(); continue; }
     if (it.dish) { const q = S.dishes[it.dish]; if (!drawProp3(ctx, 'dish_' + it.dish, q.x, q.d, { k: DISH3_K })) drawSprite(sprite('prop.dish|' + it.dish), q.x, Y(q.d), { scale: depthScale(q.d) }); continue; }
     if (it.g) {
       const g = it.g, s = depthScale(g.d), tw = 0.5 + 0.5 * Math.sin(TT * 1.6 + g.id);
@@ -679,11 +681,11 @@ function drawScene() {
   drawTugRope();
   drawBubbles();
   if (CHASE.on) ART.draw('live.leafBit', ctx, CHASE.season, CHASE.i, CHASE.x, CHASE.y, CHASE.rot, 1.9);
-  drawVisitor();
   drawFlyingKite();
   drawFX();
   drawSay();
   ctx.restore();                                  // (end of the panned yard)
+  stage3dWeather(ctx);                            // grey weather dims and greys the whole yard
   ART.draw('live.weather', ctx, WX, H, TT, V.res);                 // rain, snow and blown bits fill the view
   if (p.fireflies) ART.draw('live.fireflies', ctx, TT, H); else if (p.motes) ART.draw('live.motes', ctx, TT, SCENE_W, H * 0.8, 8, 91, p.motes);
   drawTransition();
@@ -1282,7 +1284,7 @@ function startVisit(kind, forceGift) {
     else if (lv >= 3 && parkerFree() && Math.random() < PALS.play.sparrow) { extra.head = true; [tx, ty] = headPoint(); d = null; setMode('headbird', stay + 6); }   // on his head
     else { const ps = birdPerches(lv >= 2 && out ? P : null); [tx, ty, d, sd] = ps[Math.floor(Math.random() * ps.length)]; }
     const [x0, y0] = lives ? nestAt() : [tx + (from < tx ? -260 : 260), ty - 160];            // one that lives here flies out of its nest
-    Object.assign(VIS, { on: true, kind, phase: 'in', x0, y0, tx, ty, x: x0, y: y0, d, sd, t0: TT, face: Math.sign(tx - x0) || 1, stay, pose: 0, poseAt: 0, gift, ...extra });
+    Object.assign(VIS, { on: true, kind, phase: 'in', x0, y0, tx, ty, x: x0, y: y0, d, sd, dz0: lives ? houseAt(3).baseD : null, t0: TT, face: Math.sign(tx - x0) || 1, stay, pose: 0, poseAt: 0, gift, ...extra });
     SFX.chirp();
   } else {
     let tx = inView(70 + Math.random() * 260), td = YD0 + 4 + Math.random() * (YD1 - YD0 - 30);
@@ -1313,6 +1315,7 @@ function visitorArrive() {
 }
 function visitorLeave() {
   if (!VIS.on || VIS.phase === 'out') return;
+  const dz0 = VIS.kind === 'sparrow' ? sparrowDepth() : null;      // (before it leaves his head)
   if (VIS.gift) {                         // the gift stays where it was
     const [x, d] = VIS.kind === 'sparrow' ? giftSpot(VIS.x, VIS.d != null ? VIS.d : YD0 + Math.random() * (YD1 - YD0)) : giftSpot(VIS.x + 14 * VIS.face, VIS.d - 4);
     dropGift(VIS.gift, x, d, Clock.now()); VIS.gift = null; writeSave(S);
@@ -1320,14 +1323,14 @@ function visitorLeave() {
   }
   if (VIS.head) { VIS.head = false; if (P.mode === 'headbird') { setMode('wag', HABITS.reactionTime.wag); SFX.pop(); } }
   const home = palLives(VIS.kind);         // one that lives here goes home: back to its nest, or in at the door
-  if (VIS.kind === 'sparrow') { const [nx, ny] = home ? nestAt() : [VIS.x + VIS.face * 260, VIS.y - 220]; if (home) VIS.face = Math.sign(nx - VIS.x) || 1; Object.assign(VIS, { phase: 'out', x0: VIS.x, y0: VIS.y, tx: nx, ty: ny, t0: TT, sd: home ? houseAt(3).baseD : VIS.d != null ? VIS.d : VIS.sd, d: null }); }
+  if (VIS.kind === 'sparrow') { const [nx, ny] = home ? nestAt() : [VIS.x + VIS.face * 260, VIS.y - 220]; if (home) VIS.face = Math.sign(nx - VIS.x) || 1; Object.assign(VIS, { phase: 'out', x0: VIS.x, y0: VIS.y, tx: nx, ty: ny, t0: TT, sd: home ? houseAt(3).baseD : VIS.d != null ? VIS.d : VIS.sd, d: null, dz0 }); }
   else if (home) { VIS.face = Math.sign(DOOR.x - VIS.x) || -1; Object.assign(VIS, { phase: 'out', tx: DOOR.x, td: DOOR.d - 6, t0: TT }); }
   else { VIS.face = VIS.x < (CAM3.min + CAM3.max + SCENE_W) / 2 ? -1 : 1; Object.assign(VIS, { phase: 'out', tx: visOut(VIS.face), td: null, t0: TT }); }
 }
 // a friendly sparrow doesn't fly off when he comes over: it just hops to another perch
 function sparrowMove() {
   const ps = birdPerches().filter(q => Math.abs(q[0] - P.x) > 90), [tx, ty, d, sd] = ps.length ? ps[Math.floor(Math.random() * ps.length)] : [VIS.x, VIS.y - 60, null, VIS.d != null ? VIS.d : VIS.sd];
-  Object.assign(VIS, { phase: 'in', x0: VIS.x, y0: VIS.y, tx, ty, d, sd: d != null ? d : sd, t0: TT, face: Math.sign(tx - VIS.x) || VIS.face, stay: Math.max(3, VIS.until - TT) }); SFX.chirp();
+  Object.assign(VIS, { phase: 'in', x0: VIS.x, y0: VIS.y, dz0: sparrowDepth(), tx, ty, d, sd: d != null ? d : sd, t0: TT, face: Math.sign(tx - VIS.x) || VIS.face, stay: Math.max(3, VIS.until - TT) }); SFX.chirp();
 }
 // it eats the snack you put out: the friendship grows a step
 function visitorEat() {
@@ -1514,9 +1517,18 @@ function visitorDrawing() {
   const u = (TT * 2.6) % 1; return { key: `visitor.squirrel|${u < 0.35 ? 'hop0' : 'hop1'}`, lift: u < 0.35 ? 0 : 12 * Math.sin(Math.PI * (u - 0.35) / 0.65) };
 }
 const tapHop = () => { const u = (TT - VIS.hopAt) / 0.35; return u >= 0 && u < 1 ? 10 * Math.sin(Math.PI * u) : 0; };
-function drawVisitor() {                 // the sparrow (it perches up high, so it's drawn over the ground things)
+// how far back the sparrow is, so it's drawn in turn with Parker and the things on the lawn (behind him when it lands
+// behind him): where it sits; in the air, going from where it set off to where it's going
+function sparrowDepth() {
+  const at = VIS.head ? P.d - 0.5 : VIS.d != null ? VIS.d : VIS.sd != null ? VIS.sd : HOUSE.d;      // on his head: just in front of him
+  if (VIS.phase === 'stay' || VIS.dz0 == null) return at;
+  return lerp(VIS.dz0, at, smooth(clamp((TT - VIS.t0) / 1.6)));
+}
+function drawVisitor() {                 // the sparrow (drawn in turn with the ground things: sparrowDepth)
   if (!VIS.on || VIS.kind !== 'sparrow') return;
-  const hop = VIS.phase === 'stay' ? tapHop() : 0, k = VIS.phase !== 'stay' || hop > 3 ? 2 + Math.floor(TT * 12) % 2 : VIS.pose;
+  const hop = VIS.phase === 'stay' ? tapHop() : 0;
+  let k = VIS.phase !== 'stay' || hop > 3 ? 2 + Math.floor(TT * 12) % 2 : VIS.pose;
+  if (k === 0 && TT % 3.7 < 0.16 && hasProp3('sparrow4')) k = 4;            // a blink now and then while it stands
   const s3 = depthScale(VIS.head ? P.d : VIS.d != null ? VIS.d : VIS.sd != null ? VIS.sd : HOUSE.d) * VIS3_K.sparrow;
   if (VIS.d != null && VIS.phase === 'stay') { const sh = depthScale(VIS.d); ART.draw('live.shadow.ball', ctx, VIS.x, Y(VIS.d) + 1, 9 * sh, 3 * sh, 0.8); }     // a soft shadow under it on the grass
   if (!drawPropFoot3(ctx, `sparrow${k}`, VIS.x, VIS.y - hop, s3, { flip: VIS.face < 0 })) drawSprite(sprite(`visitor.sparrow|${k}`), VIS.x, VIS.y - hop, { sx: VIS.face, scale: VIS.head ? Math.min(1, depthScale(P.d) * 1.1) : 1 });

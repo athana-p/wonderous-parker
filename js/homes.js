@@ -128,7 +128,7 @@ function startMoveIn(kind) {
   Object.assign(MOVEIN, { on: true, k: kind, x, d, phase: 'bring', t0: TT, done: false });
   S.visits[kind] = (S.visits[kind] || 0) + 1;
   const base = { lv: palLv(kind), dish: null, ate: true, eatAt: Infinity, taps: 0, hopAt: -9, head: false, steal: null, hold: 0, gift: null, movein: true, stay: 40 };
-  if (kind === 'sparrow') Object.assign(VIS, base, { on: true, kind, phase: 'in', x0: from, y0: Y(d) - 160, tx: x + (from < x ? -14 : 14), ty: Y(d), x: from, y: Y(d) - 160, d, sd: d, t0: TT, face: Math.sign(x - from), pose: 0, poseAt: 0 });
+  if (kind === 'sparrow') Object.assign(VIS, base, { on: true, kind, phase: 'in', dz0: null, x0: from, y0: Y(d) - 160, tx: x + (from < x ? -14 : 14), ty: Y(d), x: from, y: Y(d) - 160, d, sd: d, t0: TT, face: Math.sign(x - from), pose: 0, poseAt: 0 });
   else Object.assign(VIS, base, { on: true, kind, phase: 'in', x: from, d: d + 2, td: null, tx: x + (from < x ? -26 : 26), t0: TT, face: Math.sign(x - from), pose: 'sit', poseAt: 0 });
   kind === 'sparrow' ? SFX.chirp() : kind === 'squirrel' ? SFX.chitter() : SFX.mew();
   writeSave(S);
@@ -236,9 +236,17 @@ function nestTap(x, y) {
   if (dd > 26) return null;
   return [dd, () => { if (palAtHome('sparrow')) { HOMEV.singUntil = TT + 1.4; SFX.chirp(); fx({ type: 'spr', key: 'fx.heart', x: nx, y: ny - 18, vy: -24, sway: 1, life: 1.2, scale: 0.6 }); } else toastText(capFirst(T_('home.nest.out').replace('{who}', palWho('sparrow'))), 2600); return true; }];
 }
+// awake in its nest, so it looks alive: a blink every few seconds (now and then two quick ones), and now and then
+// a look round the other way. The blink is the sleeping picture, shown for a moment.
+function nestIdle() {
+  const H = HOMEV; if (!H.blinkAt) { H.blinkAt = TT + rand([1, 3]); H.lookAt = TT + rand([4, 8]); }
+  if (TT > H.lookAt) { H.lookUntil = TT + rand([1.2, 2.6]); H.lookAt = H.lookUntil + rand([5, 11]); }
+  if (TT > H.blinkAt) { H.blinkUntil = TT + 0.16; H.blinkAt = TT + (Math.random() < 0.25 ? 0.4 : rand([2, 5])); }
+  return TT < H.lookUntil ? 'look' : TT < H.blinkUntil ? 'sleep' : 'in';
+}
 function drawNestYard() {
   if (houseLevel() < 3 || !hasHome('sparrow') || HOUSEFX.on) return;
-  const now = Clock.now(), home = palAtHome('sparrow', now), st = !home ? 'empty' : visitorsSleep(now) ? 'sleep' : TT < HOMEV.singUntil ? 'sing' : 'in';
+  const now = Clock.now(), home = palAtHome('sparrow', now), st = !home ? 'empty' : visitorsSleep(now) ? 'sleep' : TT < HOMEV.singUntil ? 'sing' : nestIdle();
   const [x, y] = nestAt();
   if (!drawPropFoot3(ctx, 'nest_' + st, x, y, depthScale(HOUSE.d) * VIS3_K.nest)) drawSprite(sprite('home.nest|' + st), x, y, { scale: 0.9, shA: 0.18 });
 }

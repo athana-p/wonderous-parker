@@ -520,18 +520,34 @@ SNOWY = ('hs_', 'h_snowF', 'h_lip', 'h_snowRidge', 'h_chimS', 'g_snow', 'w_sill'
          'drift', 'mound', 'pr_pad', 'pr_toe', 'sm_', 'sl_')
 
 
+GRASS = {'spring': ('#9bcd74', '#86c063'), 'summer': ('#86c25c', '#6fad4a'), 'autumn': ('#d6c46a', '#c9ad58')}
+TUFT = {'spring': ('#79b45e', '#6aa553'), 'summer': ('#5c9c44', '#4f8d3b'), 'autumn': ('#b9a650', '#a89445')}
+DECO = ('pn_bauble', 'ft_l')            # the Christmas baubles and fairy lights on the trees (kept in spring, as the user saw it)
+
+
 def apply_season(M, season):
-    """the same yard in another season: winter is as built; spring swaps the snow for grass and blossom, packs the snow things away"""
+    """the same yard in another season: winter is as built; spring swaps the snow for grass and blossom, packs the snow things away;
+    summer: deep green, full green crowns, sunflowers by the fence; autumn: golden grass, orange / red / gold crowns, fallen leaves, pumpkins"""
     if season == 'winter': return
-    grass = felt('grass', '#9bcd74', '#86c063', sheen=0.6, sub=0.1, bump=0.35, scale=60, var_scale=0.5)
-    blossom = felt('blossom', '#f7c6d4', '#f0aec4', sheen=0.9, sub=0.3)
+    grass = felt('grass', *GRASS[season], sheen=0.6, sub=0.1, bump=0.35, scale=60, var_scale=0.5)
+    crowns = {'spring': [felt('blossom', '#f7c6d4', '#f0aec4', sheen=0.9, sub=0.3)],
+              'summer': [felt('crownS', '#5d9e55', '#4e8d49', sheen=0.7, sub=0.15, bump=0.4, scale=50), felt('crownS2', '#6aa85a', '#58964d', sheen=0.7, sub=0.15, bump=0.4, scale=50)],
+              'autumn': [felt('crownA1', '#e08a3c', '#d27434', sheen=0.8, sub=0.2), felt('crownA2', '#d0603f', '#bf5038', sheen=0.8, sub=0.2),
+                         felt('crownA3', '#e8b445', '#dca23a', sheen=0.8, sub=0.2)]}[season]
+    bushm = {'autumn': felt('bushA', '#b9813f', '#a66d36', sheen=0.6, sub=0.1, bump=0.4, scale=50)}.get(season)
+    trees = sorted({o.parent.name for o in bpy.data.objects if o.name.startswith('ft_puff') and o.parent})
     for o in bpy.data.objects:
         if o.type != 'MESH': continue
-        if any(o.name.startswith(k) for k in SNOWY): o.hide_render = True
+        if any(o.name.startswith(k) for k in SNOWY) or (season != 'spring' and any(o.name.startswith(k) for k in DECO)): o.hide_render = True
         elif o.name.startswith('ground'): o.data.materials[0] = grass
-        elif o.name.startswith('ft_puff'): o.data.materials[0] = blossom
+        elif o.name.startswith('ft_puff'): o.data.materials[0] = crowns[trees.index(o.parent.name) % len(crowns)] if o.parent else crowns[0]
+        elif o.name.startswith('b_puff') and bushm: o.data.materials[0] = bushm
+    if season != 'spring':              # (spring's own flowers come from M; the other seasons bring theirs)
+        F = {'summer': (felt('flW', '#fbf6ec', sheen=0.8, sub=0.2), felt('flY', '#f6cf4e', sheen=0.8, sub=0.2), felt('flB', '#9db8e8', sheen=0.8, sub=0.2), M['pink']),
+             'autumn': (felt('flG', '#e8b445', sheen=0.8, sub=0.2), felt('flO', '#e2843a', sheen=0.8, sub=0.2), felt('flM', '#b8566a', sheen=0.8, sub=0.2), felt('flG2', '#f0cf6a', sheen=0.8, sub=0.2))}[season]
+        M = dict(M, pink=F[0], candyW=F[1], rose=F[2], dyel=F[3])
     # soft grass tufts dotted over the lawn (linked copies of one little tuft), and a few in flower
-    tuft_mat = felt('tuft', '#79b45e', '#6aa553', sheen=0.6, sub=0.1)
+    tuft_mat = felt('tuft', *TUFT[season], sheen=0.6, sub=0.1)
     bpy.ops.mesh.primitive_cone_add(vertices=6, radius1=0.035, depth=0.16); src = bpy.context.object; src.name = 'tuft_src'
     src.data.materials.append(tuft_mat); src.location = (0, 0, -50)
     for i in range(170):
@@ -552,3 +568,46 @@ def apply_season(M, season):
             fx, fy = x + R.uniform(-0.35, 0.35), y + R.uniform(-0.2, 0.2)
             ball('fl_leaf', M['leaf'], (fx, fy, 0.05), 0.07, None, (1.2, 1, 0.6))
             ball('fl_head', (M['pink'], M['rose'], M['dyel'] if 'dyel' in M else M['pink'], M['candyW'])[k % 4], (fx, fy, 0.13), 0.055, None)
+    if season == 'summer': summer_things(M)
+    if season == 'autumn': autumn_things(M)
+
+
+def sunflower(M, at, h=1.15, s=1.0, turn=0.0):
+    """a tall sunflower: a green stem, two leaves, a big yellow head with a brown middle, facing the yard"""
+    G = empty('sunflower', at); G.scale = (s, s, s); G.rotation_euler = (0, 0, turn)
+    st = M.setdefault('sfStem', felt('sfStem', '#5f8f45', sheen=0.6))
+    prim('cyl', 'sf_stem', st, (0, 0, h / 2), (0.03, 0.03, h / 2), parent=G, vertices=10)
+    for sx, z in ((1, h * 0.45), (-1, h * 0.65)): ball('sf_leaf', st, (sx * 0.12, -0.02, z), 0.11, G, (1.5, 0.35, 0.8))
+    H = empty('sf_head', (0, -0.04, h), G, (math.radians(-70), 0, 0))
+    pet = M.setdefault('sfPetal', felt('sfPetal', '#f8c63c', '#f0b52e', sheen=0.9, sub=0.25))
+    for k in range(14):
+        a = k / 14 * math.tau; ball('sf_petal', pet, (math.cos(a) * 0.2, math.sin(a) * 0.2, 0), 0.09, H, (1.0, 0.45, 0.22)).rotation_euler = (0, 0, a)
+    ball('sf_mid', M.setdefault('sfMid', felt('sfMid', '#6b4630', '#57372a', sheen=0.5, bump=0.6, scale=90)), (0, 0, 0.02), 0.15, H, (1, 1, 0.45))
+    return G
+
+
+def summer_things(M):
+    for (x, y, h, s, t) in ((-2.9, 3.55, 1.15, 1.0, 0.1), (-2.45, 3.62, 1.3, 1.05, -0.1), (-2.05, 3.5, 1.0, 0.95, 0.2), (2.35, 3.55, 1.2, 1.0, -0.15),
+                            (2.8, 3.62, 1.05, 0.95, 0.1), (5.3, 3.45, 1.25, 1.05, -0.2), (-5.5, 3.4, 1.2, 1.0, 0.15), (-5.1, 3.5, 1.0, 0.95, -0.1)):
+        sunflower(M, (x, y, 0), h, s, t)
+
+
+def pumpkin(M, at, r=0.24, turn=0.0):
+    """a felt pumpkin: ribbed orange lobes, a short brown stem, one curly leaf"""
+    pm = M.setdefault('pumpkin', felt('pumpkin', '#e8873a', '#d9752f', sheen=0.8, sub=0.15, bump=0.4, scale=40))
+    els = [('ell', (math.cos(k / 7 * math.tau) * r * 0.42, math.sin(k / 7 * math.tau) * r * 0.42, 0), (r * 0.62, r * 0.62, r * 0.78)) for k in range(7)]
+    ob = blob('pumpkin', els, pm, res=r * 0.08, loc=(at[0], at[1], r * 0.7)); ob.rotation_euler = (0, 0, turn)
+    prim('cyl', 'pm_stem', M['post'], (at[0], at[1], r * 1.45), (0.035, 0.035, 0.08), rot=(0.25, 0, 0), vertices=10)
+    ball('pm_leaf', M['leaf'], (at[0] + 0.08, at[1], r * 1.38), 0.08, None, (1.4, 1, 0.25))
+    return ob
+
+
+def autumn_things(M):
+    # fallen leaves all over the lawn (flat felt leaves, a few colours), more under the trees and along the fence
+    L = [felt('lfO', '#e8822e', sheen=0.5, sub=0.1), felt('lfR', '#d4552e', sheen=0.5, sub=0.1), felt('lfG', '#eeb232', sheen=0.5, sub=0.1), felt('lfB', '#c86a2c', sheen=0.5, sub=0.1)]
+    spots = [(R.uniform(-8.5, 8.5), R.uniform(-10.5, 3.4)) for _ in range(150)] + [(R.uniform(-9, 9), R.uniform(2.6, 3.6)) for _ in range(50)]
+    for i, (x, y) in enumerate(spots):
+        if -1.5 < x < 0.3 and -0.4 < y < 1.4: continue
+        lf = ball('leafF', L[i % 4], (x, y, 0.015), 0.1, None, (1.5, 0.85, 0.14)); lf.rotation_euler = (R.uniform(-0.15, 0.15), R.uniform(-0.15, 0.15), R.uniform(0, math.tau))
+    for (x, y, r, t) in ((2.75, -1.45, 0.24, 0.3), (3.15, -1.2, 0.17, -0.4), (-5.15, -0.9, 0.22, 0.6), (-4.8, -0.7, 0.15, 0.1)):
+        pumpkin(M, (x, y), r, t)

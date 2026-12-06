@@ -97,17 +97,23 @@ meta.update(size=[W, H], spot=px(SPOT), cam={'y': cam.location.y, 'z': cam.locat
 meta.setdefault('variants', [])
 
 if 'bg' in PARTS:
+    # far: the trees and ground beyond the fence on a see-through sky (the sky, sun / moon and clouds are parts=sky: the page puts them
+    # together, moves them and greys them for the weather); near: the yard. layers=far re-renders only the far one.
+    LAYERS = ARGS.get('layers', 'far,near').split(',')
+    for o in bpy.data.objects:
+        if o.name.startswith('cloud'): o.hide_render = True
     farset = [o for o in bpy.data.objects if far(o)]; nearset = [o for o in bpy.data.objects if o.type == 'MESH' and not far(o)]
     for tod in TODS:
         look(tod)
-        sc.render.film_transparent = False
-        for o in nearset: o.visible_camera = False
-        render(os.path.join(OUT, f'{season}_{tod}_far.png'), 12 if QUICK else 40, W // 2, H // 2)      # soft-focus anyway: half size is plenty
-        for o in nearset: o.visible_camera = True
-        for o in farset: o.visible_camera = False
         sc.render.film_transparent = True
-        render(os.path.join(OUT, f'{season}_{tod}_near.png'), 16 if QUICK else 64)
-        for o in farset: o.visible_camera = True
+        if 'far' in LAYERS:
+            for o in nearset: o.visible_camera = False
+            render(os.path.join(OUT, f'{season}_{tod}_far.png'), 12 if QUICK else 40, W // 2, H // 2)      # soft-focus anyway: half size is plenty
+            for o in nearset: o.visible_camera = True
+        if 'near' in LAYERS:
+            for o in farset: o.visible_camera = False
+            render(os.path.join(OUT, f'{season}_{tod}_near.png'), 16 if QUICK else 64)
+            for o in farset: o.visible_camera = True
         if f'{season}_{tod}' not in meta['variants']: meta['variants'].append(f'{season}_{tod}')
         json.dump(meta, open(os.path.join(OUT, 'meta.json'), 'w'))
 
@@ -264,6 +270,56 @@ if 'props' in PARTS:
             render(os.path.join(d, f'pp_{name}.png'), 8 if QUICK else 48)
         props.clear()
         json.dump(meta, open(os.path.join(OUT, 'meta.json'), 'w'))
+
+if 'sky' in PARTS:
+    # the sky on its own (a small picture: it's only a gradient), and the things in it, each cut out: a few felt clouds, the felt sun
+    # (morning, day, dusk), the moon and a little star (night). The page places them: the sun and moon by the real time, the clouds drifting.
+    for o in bpy.data.objects:
+        if o.type in ('MESH', 'CURVE'): o.hide_render = True
+    import sky
+    meta['sky'] = {'clouds': [], 'sun': {}, 'moon': {}, 'star': {}}
+    for tod in TODS:
+        look(tod)
+        sc.render.film_transparent = False; sc.render.use_border = False
+        render(os.path.join(OUT, f'sky_{tod}.png'), 4, W // 8, H // 8)
+        sc.render.film_transparent = True
+        things = [(f'cloud{i}', lambda i=i: sky.cloud(i)) for i in range(sky.N_CLOUDS)] + ([('moon', sky.moon), ('star', sky.star)] if tod == 'night' else [('sun', lambda: sky.sun(tod))])
+        for name, make in things:
+            G, lo, hi = make(); bpy.context.view_layer.update()
+            crop = border(lo, hi); render(os.path.join(OUT, f'{name}_{tod}.png'), 8 if QUICK else 32)
+            at = px(sky.AT)
+            if name.startswith('cloud'):
+                i = int(name[5:]); meta['sky']['clouds'] += [None] * (i + 1 - len(meta['sky']['clouds'])); meta['sky']['clouds'][i] = [round(at[0] - crop[0]), round(at[1] - crop[1])]
+            else: meta['sky'][name][tod] = [round(at[0] - crop[0]), round(at[1] - crop[1])]
+            sky.clear()
+        sc.render.use_border = False
+        json.dump(meta, open(os.path.join(OUT, 'meta.json'), 'w'))
+
+if 'perch' in PARTS:
+    # where the sparrow stands on the roof: straight down onto the ridge (or the snow on it in winter) at points along it,
+    # no render. meta.houses[LV].perch[season] = [[x, y] ...] from one end of the ridge to the other. Only the houses' own
+    # pictures are spring and winter (summer and autumn use spring's), so: seasons=spring and seasons=winter
+    LV = int(ARGS.get('house', 3)); bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get()
+    a, b = (bpy.data.objects[n].matrix_world.translation.copy() for n in ('mk_ridgeA', 'mk_ridgeB'))
+    line = []
+    for k in range(11):
+        p = a.lerp(b, k / 10); o = Vector((p.x, p.y, p.z + 3))
+        while True:
+            hit, loc, nrm, idx, ob, mx = sc.ray_cast(dg, o, Vector((0, 0, -1)))
+            if not hit: break
+            src = bpy.data.objects.get(ob.name)
+            if src and (src.hide_render or not src.visible_camera): o = loc - Vector((0, 0, 0.001)); continue
+            break
+        if hit and 'chim' not in ob.name: line.append([round(v, 1) for v in px(loc)])          # (not on the chimney)
+    hm = meta.setdefault('houses', {}).setdefault(str(LV), {}); hm.setdefault('perch', {})[season] = line
+    # and where this season's picture of the house sits: the snow makes the winter one taller, so its corner is higher up
+    # (parts=house keeps only the last season's crop)
+    HO = bpy.data.objects['house']; hset = set([HO] + list(HO.children_recursive))
+    pts = [o.matrix_world @ Vector(c) for o in hset if o.type == 'MESH' and not o.hide_render for c in o.bound_box]
+    lo = Vector((min(p.x for p in pts) - 1.4, min(p.y for p in pts) - 1.6, 0)); hi = Vector((max(p.x for p in pts) + 1.6, max(p.y for p in pts), max(p.z for p in pts) + 0.05))
+    hm.setdefault('crops', {})[season] = border(lo, hi); sc.render.use_border = False
+    print('perch', LV, season, len(line), line[0], line[-1], hm['crops'][season], flush=True)
+    json.dump(meta, open(os.path.join(OUT, 'meta.json'), 'w'))
 
 if 'puff' in PARTS:
     # soft puffs of dust for the house going up, lit for each time of day

@@ -8,7 +8,7 @@
 // are farther away (the real camera's perspective, depthScale) and that the view pans (CAM3.x).
 
 const IMG3D = 'img3d/';
-const ST3 = { meta: null, img: {}, pk: {}, peek: {}, fit: {}, cur: null, old: null, fadeT0: 0, skyTop: '#a9b8e0', ready: false };
+const ST3 = { meta: null, img: {}, pk: {}, peek: {}, fit: {}, sky: {}, cur: null, old: null, fadeT0: 0, skyTop: '#a9b8e0', ready: false };
 const CAM3 = { x: 0, goal: 0, min: -200, max: 200, PAR: 0.55, pan: null, holdUntil: 0, back: null };
 const FADE3 = 5;                    // seconds: one time of day turns softly into the next (sky, yard, house, Parker)
 const PAN3 = { slop: 8, hold: 3 };          // a finger moved this many px is a drag, not a tap; after a drag the view waits this many seconds, then slides back to him
@@ -38,14 +38,20 @@ async function stage3dInit() {
   layoutHouses3(); placeFixedToys3();
   ST3.ready = true; stage3dLook();
 }
-const lookName3 = () => `${WX && (WX.look === 'snow' || WX.season === 'winter') ? 'winter' : 'spring'}_${TOD || 'day'}`;
+// the yard's look: winter (snow) or the season (a season not rendered yet shows spring); the houses have no summer / autumn pictures of their own
+const lookName3 = () => { const s = WX && (WX.look === 'snow' || WX.season === 'winter') ? 'winter' : (WX && WX.season) || 'spring', t = TOD || 'day';
+  return ST3.meta && !(ST3.meta.variants || []).includes(`${s}_${t}`) ? `spring_${t}` : `${s}_${t}`; };
+const houseKey3 = key => key.replace(/^(summer|autumn)_/, 'spring_');
 // (re)load the pictures for the season and time of day; cross-fade from the old ones
 async function stage3dLook() {
   if (!ST3.ready || !WX || !TOD) return;
   const key = lookName3(), tod = TOD; if (ST3.cur && ST3.cur.key === key) return;
   if (ST3.loading === key) return; ST3.loading = key;
   const first = !ST3.cur, pkSet = pkLoad3(tod);
-  if (!ST3.img[key]) { const [far, near] = await Promise.all([load3(`${key}_far.webp`), load3(`${key}_near.webp`)]); ST3.img[key] = { key, far, near, sky: skyTopOf(far), house: {} }; }
+  if (!ST3.img[key]) {
+    const [far, near, sk] = await Promise.all([load3(`${key}_far.webp`), load3(`${key}_near.webp`), skyLoad3(tod)]);
+    ST3.img[key] = { key, tod, far, near, sky: skyTopOf(sk ? sk.sky : far), house: {} };
+  }
   if (!first) await pkSet.done;          // a new time of day: he keeps the old light until all of the new frames are here
   await loadHouses3(key, tod);
   if (ST3.loading !== key) return;
@@ -68,6 +74,16 @@ function pkLoad3(tod) {
 function skyTopOf(img) {            // the colour at the very top of the sky, to fill a phone taller than the picture
   if (!img) return '#a9b8e0';
   try { const c = document.createElement('canvas'); c.width = 4; c.height = 4; const x = c.getContext('2d'); x.drawImage(img, img.width / 2 - 2, 0, 4, 4, 0, 0, 4, 4); const d = x.getImageData(1, 1, 1, 1).data; return `rgb(${d[0]},${d[1]},${d[2]})`; } catch (e) { return '#a9b8e0'; }
+}
+
+// the sky of a time of day (render_variants.py parts=sky): its gradient, the clouds, the sun or the moon and a star
+function skyLoad3(tod) {
+  const m = ST3.meta && ST3.meta.sky; if (!m) return Promise.resolve(null);
+  if (ST3.sky[tod]) return ST3.sky[tod].ready;
+  const set = ST3.sky[tod] = { clouds: [], tint: {} }, night = tod === 'night';
+  set.ready = Promise.all([load3(`sky_${tod}.webp`).then(i => { set.sky = i; }), ...m.clouds.map((a, i) => load3(`cloud${i}_${tod}.webp`).then(im => { set.clouds[i] = im; })),
+    ...(night ? ['moon', 'star'] : ['sun']).map(n => load3(`${n}_${tod}.webp`).then(im => { set[n] = im; }))]).then(() => set);
+  return set.ready;
 }
 
 // ---------- the camera follows Parker when he nears an edge of the view ----------
@@ -103,14 +119,72 @@ function pan3End(e, cancel) {
 // ---------- drawing the yard ----------
 function drawYard3(ctx, set, alpha) {
   if (!set || !set.near) return;
-  const w = ST3.meta.size[0] / PX3, h = ST3.meta.size[1] / PX3, top = V.H - h;
+  const w = ST3.meta.size[0] / PX3, h = ST3.meta.size[1] / PX3, top = V.H - h, sk = ST3.sky[set.tod];
   ctx.save(); ctx.globalAlpha = alpha;
   if (top > 0) { ctx.fillStyle = set.sky; ctx.fillRect(0, 0, SCENE_W, top + 2); }
+  if (sk && sk.sky) { ctx.drawImage(sk.sky, -200, top, w, h + 1); drawSky3(ctx, sk, set.tod, top); }
   if (set.far) ctx.drawImage(set.far, -200 - CAM3.x * CAM3.PAR, top, w, h);
+  if (WX && WX.kind === 'fog') drawFog3(ctx, top);
   ctx.drawImage(set.near, -200 - CAM3.x, top, w, h);
   if (!HOUSEFX.on) drawHouse3(ctx, set, houseLevel());          // (while a new one goes up, drawHouseBuild3 draws it)
   ctx.restore();
 }
+// ---------- the sky: stars, the sun or moon by the real time, clouds drifting (more and greyer as the weather turns) ----------
+const SKY3 = { PAR: 0.3, band: [300, 700], fence: 960,                         // (picture px: where clouds float; the fence line, for the fog)
+  clouds: { sunny: 4, cloudy: 9, rain: 11, wind: 6, fog: 3, snow: 8 },
+  tint: { cloudy: ['#8f96a4', 0.32], rain: ['#5e6574', 0.5], heavy: ['#4f5562', 0.62], snow: ['#a9b0bd', 0.28], fog: ['#e8ecf0', 0.35] } };
+const skyHour3 = () => { const d = new Date(Clock.now()); return d.getHours() + d.getMinutes() / 60; };
+// a copy of a sky picture washed with a colour (grey clouds), kept
+function tinted3(set, img, key) {
+  const t = SKY3.tint[key]; if (!t || !img) return img;
+  const k = img.src + key; if (set.tint[k]) return set.tint[k];
+  const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d');
+  x.drawImage(img, 0, 0); x.globalCompositeOperation = 'source-atop'; x.globalAlpha = t[1]; x.fillStyle = t[0]; x.fillRect(0, 0, c.width, c.height);
+  return (set.tint[k] = c);
+}
+function drawSky3(ctx, sk, tod, top) {
+  const m = ST3.meta.sky, kind = WX ? WX.kind : 'sunny', oc = (WX && WX.heavy ? 0.72 : OVERCAST[kind]) || 0, sx = -CAM3.x * SKY3.PAR;
+  const at = (img, a, x, y, s = 1) => ctx.drawImage(img, x - a[0] / PX3 * s, y - a[1] / PX3 * s, img.width / PX3 * s, img.height / PX3 * s);
+  const a0 = ctx.globalAlpha;
+  if (tod === 'night' && oc < 0.4 && sk.star) {           // stars, twinkling (a few felt ones, many tiny)
+    for (let i = 0; i < 46; i++) {
+      const x = -200 + hash1(i, 71) * 800 + sx * 0.5, y = top + (60 + hash1(i, 73) * 560) / PX3, tw = 0.55 + 0.45 * Math.sin(TT * (0.8 + hash1(i, 79)) + i * 2.1);
+      ctx.globalAlpha = a0 * tw * (1 - oc);
+      if (i % 4 === 0) at(sk.star, m.star.night, x, y, 0.45 + 0.45 * hash1(i, 83));
+      else { ctx.fillStyle = '#fff4d2'; ctx.beginPath(); ctx.arc(x, y, 0.7 + 0.7 * hash1(i, 89), 0, TAU); ctx.fill(); }
+    }
+    ctx.globalAlpha = a0;
+  }
+  // the sun from 5:00 (rising, left) to 19:00 (setting, right); the moon from 19:00 to 5:00
+  const hr = skyHour3(), night = tod === 'night', u = night ? (((hr - 19) % 24) + 24) % 24 / 10 : clamp((hr - 5) / 14), body = night ? sk.moon : sk.sun;
+  if (body && oc < 0.5) {
+    const lo = 760, hi = 330, x = lerp(-40, 440, u) + sx, y = top + (lo - (lo - hi) * Math.pow(Math.sin(Math.PI * clamp(u)), 0.6)) / PX3;   // (low in the morning and at dusk: behind the treetops)
+    ctx.globalAlpha = a0 * (oc ? 0.55 : 1); at(body, night ? m.moon.night : m.sun[tod], x, y); ctx.globalAlpha = a0;
+  }
+  const n = SKY3.clouds[kind] || 4, speed = kind === 'wind' ? 9 : 2.2, tk = WX && WX.heavy ? 'heavy' : kind;
+  for (let i = 0; i < n; i++) {
+    const img = sk.clouds[i % sk.clouds.length]; if (!img) continue;
+    const span = 980, v = speed * (0.7 + 0.6 * hash1(i, 61)), x = -290 + ((hash1(i, 53) * span + v * TT) % span) + sx;
+    const y = top + lerp(SKY3.band[0], SKY3.band[1], (i * 0.37 + hash1(i, 59) * 0.5) % 1) / PX3, s = 0.75 + 0.45 * hash1(i, 67);
+    at(tinted3(sk, img, tk), m.clouds[i % m.clouds.length], x, y, s);
+  }
+}
+// fog: the far trees fade into it (the drifting fog banks over the yard are the paper ones: js/weather.js)
+function drawFog3(ctx, top) {
+  const fy = top + SKY3.fence / PX3, g = ctx.createLinearGradient(0, top, 0, fy + 20);
+  g.addColorStop(0, 'rgba(232,236,240,0.3)'); g.addColorStop(1, 'rgba(232,236,240,0.6)');
+  ctx.fillStyle = g; ctx.fillRect(-200, top, 800, fy - top + 20);
+}
+// grey weather: the whole yard (and him) a little dimmer and greyer, over everything drawn in it (js/game.js drawScene)
+function stage3dWeather(ctx) {
+  if (!ST3.cur || !WX) return;
+  const oc = (WX.heavy ? 0.72 : OVERCAST[WX.kind]) || 0; if (!oc) return;
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = oc * (WX.kind === 'fog' ? 0.35 : 0.6); ctx.fillStyle = WX.kind === 'rain' ? '#aab0be' : '#c8ccd6'; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.globalCompositeOperation = 'saturation'; ctx.globalAlpha = oc * 0.45; ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.restore();
+}
+
 // how far the change to a new time of day has got (1 = done)
 function fade3() { return ST3.old ? clamp((TT - ST3.fadeT0) / FADE3) : 1; }
 function drawBackground3(ctx) {
@@ -223,10 +297,10 @@ function drawPropAt3(ctx, n, x, y, s, o = {}) {
   ctx.globalAlpha = a * f; ctx.drawImage(img, dx, dy, w, h); ctx.restore();
   return true;
 }
-// a floating effect drawn where the paper one was (fx.heart / fx.z / fx.puff), about `size` scene units across
+// a floating effect drawn where the paper one was (fx.heart / fx.z / fx.puff / fx.flake), about `size` scene units across
 function drawFxProp3(ctx, key, x, y, o) {
-  const n = { 'fx.heart': 'heart', 'fx.z': 'z', 'fx.puff': 'puff' }[key], img = n && propImg3(n); if (!img) return false;
-  const size = { heart: 15, z: 16, puff: 24 }[n] * (o.scale || 1), s = size / (propMid3(img)[2] / PX3);
+  const n = { 'fx.heart': 'heart', 'fx.z': 'z', 'fx.puff': 'puff', 'fx.flake': 'flake0' }[key], img = n && propImg3(n); if (!img) return false;
+  const size = { heart: 15, z: 16, puff: 24, flake0: 7 }[n] * (o.scale || 1), s = size / (propMid3(img)[2] / PX3);
   return drawPropAt3(ctx, n, x, y, s, { alpha: o.alpha, rot: o.rot });
 }
 // what he holds in his mouth: the side-on picture when he is side-on, the front one when he faces us; walking away it is
@@ -312,15 +386,16 @@ const px2x = p => p / PX3 - 200, px2d = p => (ST3.meta.size[1] - p) / PX3, px2y 
 async function loadHouses3(key, tod) {
   const set = ST3.img[key], lv = houseLevel(), want = [lv, lv + 1].filter(l => l <= HOUSE_MAX && HOUSE3[l]);     // this one and the next (ready for an upgrade)
   await Promise.all(want.map(async l => {
-    if (!set.house[l]) set.house[l] = await load3(`house${l}_${key}.webp`);
+    if (!set.house[l]) set.house[l] = await load3(`house${l}_${houseKey3(key)}.webp`);
     const pk = `${l}_${tod}`;
     if (!ST3.peek[pk]) { const [open, sleep] = await Promise.all([load3(`peek${l}_${tod}/peek_open.webp`), load3(`peek${l}_${tod}/peek_sleep.webp`)]); ST3.peek[pk] = { open, sleep }; }
   }));
 }
-// draw a house's picture; sx, sy squash and stretch it about the middle of its base (the upgrade's pop)
+// draw a house's picture; sx, sy squash and stretch it about the middle of its base (the upgrade's pop). Each season's picture
+// has its own corner (the snow on the winter roof makes it taller)
 function drawHouse3(ctx, set, lv, sx = 1, sy = 1, alpha = 1) {
   const img = set && set.house && set.house[lv], m = HOUSE3[lv]; if (!img || !m || alpha <= 0) return;
-  const top = V.H - ST3.meta.size[1] / PX3, c = m.crop, bx = (m.box[0] + m.box[2]) / 2 / PX3 - 200 - CAM3.x, by = top + m.box[3] / PX3;
+  const top = V.H - ST3.meta.size[1] / PX3, c = (m.crops && m.crops[set.key.startsWith('winter') ? 'winter' : 'spring']) || m.crop, bx = (m.box[0] + m.box[2]) / 2 / PX3 - 200 - CAM3.x, by = top + m.box[3] / PX3;
   ctx.save(); ctx.globalAlpha *= alpha;
   if (sx !== 1 || sy !== 1) { ctx.translate(bx, by); ctx.scale(sx, sy); ctx.translate(-bx, -by); }
   ctx.drawImage(img, c[0] / PX3 - 200 - CAM3.x, top + c[1] / PX3, img.width / PX3, img.height / PX3);
@@ -359,9 +434,12 @@ function layoutHouses3() {
 {
   const paperApply = applyHouse;
   applyHouse = function (lv) { paperApply(lv); const h = houseAt(lv); if (h.baseD) HOUSE.d = h.baseD; };
-  houseRidgePoint = function (lv, u) {
+  houseRidgePoint = function (lv, u) {          // on the ridge itself: the tiles in spring, the snow on them in winter (measured in Blender)
     const m = HOUSE3[lv]; if (!m) return [200, Y(300)];
-    return [px2x(lerp(m.ridge[0][0], m.ridge[1][0], u)), px2y(lerp(m.ridge[0][1], m.ridge[1][1], u)) - 3];
+    const L = m.perch && (m.perch[lookName3().startsWith('winter') ? 'winter' : 'spring'] || m.perch.spring);
+    if (!L || L.length < 2) return [px2x(lerp(m.ridge[0][0], m.ridge[1][0], u)), px2y(lerp(m.ridge[0][1], m.ridge[1][1], u)) - 3];
+    const f = clamp(u) * (L.length - 1), i = Math.min(L.length - 2, Math.floor(f)), t = f - i;
+    return [px2x(lerp(L[i][0], L[i + 1][0], t)), px2y(lerp(L[i][1], L[i + 1][1], t)) + 1];
   };
   nestAt = function () {                        // under the right-hand eave of the cottage, on the wall
     const m = HOUSE3[3]; if (!m) return [300, Y(300)];

@@ -239,15 +239,16 @@ def squirrel(at, pose='sit', heading=-112.0):
 SP = dict(body='#b4875e', light='#efe2cc', cap='#a5603c', wing='#8a5e3c', wingD='#5e3e28', tail='#6e4a32', cheek='#fbf6ee', ink='#2f2622', leg='#c99a7a', beak='#4a3a32')
 
 
-def sparrow(at, frame=0, heading=-105.0, lift=0.0, closed=False, sing=False, legs=True):
-    """frame: 0 standing | 1 pecking (tipped forward) | 2 flying, wings up | 3 flying, wings down. lift: up off the ground"""
+def sparrow(at, frame=0, heading=-105.0, lift=0.0, closed=False, sing=False, legs=True, turn=0.0):
+    """frame: 0 standing | 1 pecking (tipped forward) | 2 flying, wings up | 3 flying, wings down. lift: up off the ground;
+    turn: its head turned (radians, + to its left)"""
     G = group('sparrow', at); G.rotation_euler = (0, 0, math.radians(heading))
     B = empty('pp_spBody', (0, 0, 0.075 + lift), G, (-0.55 if frame == 1 else (0.1 if frame >= 2 else 0), 0, 0))
     blob('pp_spBodyM', [('ell', (0, 0, 0.02), (0.063, 0.09, 0.06), (0.35, 0, 0))], skin('spBody', SP['body']), parent=B)
     blob('pp_spBelly', [('ell', (0, 0.025, -0.005), (0.048, 0.06, 0.04), (0.35, 0, 0))], skin('spLight', SP['light']), parent=B)
     tail = shape_tail(B)
     # the head: chestnut cap, white cheeks with a black spot, a little black bib, a short dark beak
-    H = empty('pp_spHead', (0, 0.065, 0.075), B, (0.35 if sing else 0.0, 0, -0.35))
+    H = empty('pp_spHead', (0, 0.065, 0.075), B, (0.35 if sing else 0.0, 0, -0.35 + turn))
     hm = blob('pp_spHeadM', [('ball', (0, 0, 0), 0.043), ('ell', (0, 0.01, -0.019), (0.038, 0.034, 0.026))], None, parent=H)
     eyes = [glossy_eye(H, hm, (0, 0, 0), (sx * 0.7, 0.6, 0.25), (0.011, 0.008, 0.013), (0.1, 0, sx * 0.7), closed) for sx in (-1, 1)]
     def draw(o):
@@ -293,7 +294,8 @@ def felt_vinyl(name, col, dark):
 
 # ================= the nest under the eaves =================
 def nest(at, state='empty'):
-    """a woven straw cup; state: empty | in (the sparrow sitting in it) | sing (head up, beak open) | sleep (eyes shut)"""
+    """a woven straw cup; state: empty | in (the sparrow sitting in it) | sing (head up, beak open) | sleep (eyes shut; the page
+    also shows it for a blink) | look (looking round the other way)"""
     G = group('nest', at)
     st, stD, stL = mat('straw', felt, '#c99a5a', '#b08446', sheen=0.6, bump=0.6, scale=90), mat('strawD', felt, '#a87a40', sheen=0.5, bump=0.6, scale=90), mat('strawL', felt, '#e6c486', sheen=0.6, bump=0.6, scale=90)
     blob('pp_nestIn', [('ell', (0, 0, 0.1), (0.13, 0.13, 0.02))], mat('nestIn', felt, '#6f4e30', sheen=0.2), parent=G)
@@ -304,7 +306,7 @@ def nest(at, state='empty'):
     for a in (0.3, 2.1, 3.6, 5.0):          # a few straws sticking out
         tube('pp_nestStraw', [(math.cos(a) * 0.12, math.sin(a) * 0.12, 0.08), (math.cos(a + 0.2) * 0.2, math.sin(a + 0.2) * 0.2, 0.1 + 0.03 * math.sin(a * 3))], 0.005, stL, G)
     if state != 'empty':
-        setp(sparrow(Vector((0, 0.01, 0.03)), 0, heading=-150, closed=state == 'sleep', sing=state == 'sing', legs=False), G)      # (sized with the nest)
+        setp(sparrow(Vector((0, 0.01, 0.03)), 0, heading=-150, closed=state == 'sleep', sing=state == 'sing', legs=False, turn=1.0 if state == 'look' else 0.0), G)      # (sized with the nest)
     return G
 
 
@@ -352,7 +354,8 @@ def catalog():
     for p in ('sit', 'blink', 'swat', 'eat', 'walk0', 'walk1'): C['cat_' + p] = (lambda at, p=p: cat(at, p), 0.55, 1.0)
     for p in ('sit', 'nibble', 'hop0', 'hop1'): C['squirrel_' + p] = (lambda at, p=p: squirrel(at, p), 0.55, 0.65)
     for f in range(4): C[f'sparrow{f}'] = (lambda at, f=f: sparrow(at, f), 0.3, 0.32)
-    for s in ('empty', 'in', 'sing', 'sleep'): C['nest_' + s] = (lambda at, s=s: nest(at, s), 0.3, 0.34)
+    C['sparrow4'] = (lambda at: sparrow(at, 0, closed=True), 0.3, 0.32)          # standing, a blink
+    for s in ('empty', 'in', 'sing', 'sleep', 'look'): C['nest_' + s] = (lambda at, s=s: nest(at, s), 0.3, 0.34)
     for k in ('sparrow', 'squirrel', 'cat'): C['mg_' + k] = (lambda at, k=k: movein_gift(at, k), 0.3, 0.25)
     out = {}
     for n, (b, h, t) in C.items():

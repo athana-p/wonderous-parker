@@ -175,7 +175,8 @@ if 'furn' in PARTS:
     # the furniture, each on its own at one spot, lit like the big house's room: floor things in the middle row in the room's
     # middle, catching their own shadow on the floor; wall things (and the book) on the wall between the windows, their
     # shadow on the wall. The room itself throws no shadow on them (nor the sun through the windows) but its light is there.
-    import furniture
+    import furniture, souvenirs
+    for k, f in souvenirs.CATALOG.items(): furniture.CATALOG['sv_' + k] = (f, 'small', (26, 60, 4))      # his souvenirs: on a shelf, like the book
     for o in R['door']['open']: o.hide_render = True
     w = room.ROOMS[LV]['w']; floor_ob = R['floor'][0]; wall_ob = [o for o in R['wall'] if o.name.startswith(('rw_paper', 'rw_back'))]
     for o in bpy.data.objects:                     # (the room, unseen, would still stand in the way of the sky's light: the floor read that as a grey shadow)

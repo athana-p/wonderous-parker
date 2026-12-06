@@ -68,9 +68,10 @@ function room3Layers(ctx, set, g, R, alpha) {
 }
 // a piece of furniture at its place (a = decorAnchor: x, y, size), the way the paper one was drawn; false: not rendered
 function drawFurn3(r, a, k = 1, rot = 0, alpha = 1) {
-  const F = ROOM3.cur && ROOM3.furn[ROOM3.cur.tod], fm = ST3.meta && ST3.meta.room && ST3.meta.room.furn && ST3.meta.room.furn[r.id];
-  const img = F && F[r.id]; if (!img || !fm) return false;
-  const old = ROOM3.old && ROOM3.furn[ROOM3.old.tod] && ROOM3.furn[ROOM3.old.tod][r.id], f = old ? room3Fade() : 1;
+  const id = r.id.replace(':', '_');                                                // (a souvenir 'sv:fuji' is the picture 'sv_fuji')
+  const F = ROOM3.cur && ROOM3.furn[ROOM3.cur.tod], fm = ST3.meta && ST3.meta.room && ST3.meta.room.furn && ST3.meta.room.furn[id];
+  const img = F && F[id]; if (!img || !fm) return false;
+  const old = ROOM3.old && ROOM3.furn[ROOM3.old.tod] && ROOM3.furn[ROOM3.old.tod][id], f = old ? room3Fade() : 1;
   const px = ST3.meta.room[ROOM3.cur.lv].px, s = a[2] * k, flip = r.f && !(DECOR[r.id] && DECOR[r.id].noFlip);
   if (r.id === 'frame') frameCard3(r, a, s);                                         // the postcard behind the frame's window
   const dx = (fm.crop[0] - fm.at[0]) / px * s, dy = (fm.crop[1] - fm.at[1]) / px * s;

@@ -147,6 +147,10 @@ if 'pk' in PARTS:
             ('sleepy', 'open', cyc('flat', 2, lie=1, splay=1, drop=lambda i: 0.24 - 0.015 * i, pitch=0.3, heading=HEAD['q'])),
             ('sleep', 'yawn', cyc('yawn', 1, sit=1, pitch=-0.25, heading=-150)),
             ('flat', 'smile', cyc('stiff', 1, ears=0.5, pitch=0.12, drop=0.03, splay=0.12, heading=HEAD['q'], yaw=-0.2)),     # frozen stiff in new clothes
+            # at the window in his room, from behind: up on his hind legs, front paws on the wall, looking up and out (the tail
+            # swinging, or the head turned to follow something). User's choice, 2026-12-06 (the sill is too high to reach in 3D)
+            ('open', 'open', [(n, dict(rear=1, reach=1.0, pitch=-0.35, heading=HEAD['away'], **kw)) for n, kw in
+                              (('sill0', dict(wag=-Q)), ('sill1', dict(wag=Q)), ('sillL', dict(yaw=0.5)), ('sillR', dict(yaw=-0.5)))]),
             ('squint', 'open', cyc('shake', 2, twist=lambda i: 0.35 if i == 0 else -0.35, tilt=lambda i: 0.3 if i == 0 else -0.3, ears=0.45, heading=HEAD['front'])),
             ('squint', 'smile', cyc('tug', 2, lean=lambda i: -0.08 + 0.03 * i, bow=0.45, pitch=0.2, tilt=lambda i: 0.12 if i == 0 else -0.12, heading=-108)),
             ('happy', 'smile', cyc('nosepush', 2, pitch=lambda i: 0.72 - 0.1 * i, lean=lambda i: 0.06 + 0.03 * i, drop=0.04, wag=lambda i: Q + i * PI, heading=-122))]

@@ -24,7 +24,7 @@ venv 不放在项目里，也不打包。
   - 身体、头、腿、尾巴都是融球烤成的网格，用空物体搭骨架。每个部件是刚体，所以动画帧之间绒毛不会闪。
   - 现在是 Q 版软胶质感（`vinyl` 材质），脸是画好再贴上去的（`paint_face`）。胸背带用 `band()`：把身体网格切出薄薄一圈再加厚度。黄色腰带在 `gy, gw = 0.215, 0.026`（往前挪过，免得翻肚皮时后腿像长在带子上）。
   - `build(face, mouth)` 的表情：`open` / `happy`（^^）/ `sleep`（闭眼）/ `squint`（眯眼用力）/ `sleepy`（半睁）；嘴：`smile` / `open`（吐舌头）/ `yawn`（打哈欠）。
-  - `pose(P, sit, lie, walk, phase, wag, yaw, pitch, tilt, drop, hop, heading, ...)` 摆姿势。第二步加了：`bow`（前身压低）、`roll`（侧翻，翻肚皮时自动抬高免得陷进地里）、`legup`（四脚朝天）、`paw`（抬前爪）、`hindback`（后腿往后伸）、`lean`（重心前后）、`twist`（甩水时身体扭）、`splay`（摊开）、`spread`（四条腿张开）。
+  - `pose(P, sit, lie, walk, phase, wag, yaw, pitch, tilt, drop, hop, heading, ...)` 摆姿势。屋里那一步加了 `rear`（后腿站起，身体立直）、`reach`（前腿往前上抬，扶墙），用在窗边的 `sill0/1`、`sillL/R`（从背后看，抬头看窗外）。第二步加了：`bow`（前身压低）、`roll`（侧翻，翻肚皮时自动抬高免得陷进地里）、`legup`（四脚朝天）、`paw`（抬前爪）、`hindback`（后腿往后伸）、`lean`（重心前后）、`twist`（甩水时身体扭）、`splay`（摊开）、`spread`（四条腿张开）。
 - 三座房子（`yard.py`）：`doghouse`（1 狗屋：黄木板、红屋顶、白边、爪印牌、拱门里蓝垫子，整体放大 1.3 倍让帕克钻得进去）、`cabin`（2 小木屋：圆木墙和木头截面、蓝屋顶、石头烟囱、拱门、窗户）、`cottage`（3 大房子）。`build_yard(level)` 选房子，0 是不带房子的院子。每座房子都放了几个空物体给渲染脚本读：`mk_door`（门前的雪地）、`mk_peek`（帕克趴着探头的位置）、`mk_ridgeA/B`（屋脊两头）。小木屋和大房子还有 `d_dark`（门开着时里面黑黑的，平时不渲染）。
 - `sheet_houses.py`：三座房子的样张（游戏镜头，帕克坐在旁边比大小），用户确认后才批量渲染。
 - `fix_prints.py`：一次性修补：第二步渲的帕克帧影子里有三个爪印黑点，在图上平滑补掉。

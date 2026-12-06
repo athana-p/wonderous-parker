@@ -253,7 +253,11 @@ function parkerFrame3(dr) {
   if (base === 'sniff') return { n: 'sniff' + alt(2, 4), flip };
   if (base === 'look') return { n: 'look' + (parts[1] === '1' ? 1 : 0), flip };
   if (base === 'stiff') return { n: 'stiff', flip, shiver: Math.floor(TT * 6) % 2 ? 0.7 : -0.7 };     // frozen stiff in new clothes, trembling
-  return { n: blink ? 'blink' : 'idle' + alt(4, 6), flip };              // standing (and the move still to come: sill)
+  if (base === 'sill' && ST3.meta.pk.frames.sill0) {                        // at the window, from behind: up on his hind legs, paws on the wall
+    const wag = +parts[2] || 0, look = +parts[3] || 0;                     // (the tail swinging, or the head turned to follow something)
+    return { n: look < -0.2 ? 'sillL' : look > 0.2 ? 'sillR' : wag > 0 ? 'sill1' : 'sill0', flip: false };
+  }
+  return { n: blink ? 'blink' : 'idle' + alt(4, 6), flip };              // standing (and, until its frames are in, at the window)
 }
 // where a point of the current frame is in the yard (anchors are measured on the renders: blender/render_variants.py)
 function anchor3(which) {

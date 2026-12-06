@@ -364,6 +364,7 @@ function roomParkerScreen() {
   return [P.x - ROOMV.cam, lerp(g.rows[i], g.rows[i + 1], u), ROOM_K * lerp(ROW_K[i], ROW_K[i + 1], u)];
 }
 function drawRoom() {
+  if (drawRoom3()) return;                        // the rendered room, once its pictures are in (js/room3d.js)
   const L = LAY, R = roomR(), g = roomGeom(), cam = ROOMV.cam;
   ctx.setTransform(cv.width / SCENE_W, 0, 0, cv.width / SCENE_W, 0, 0);
   drawLayer(ctx, L.sky);

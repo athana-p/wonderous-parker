@@ -210,19 +210,23 @@ function squirrelStash() { const hm = S.homes.squirrel; hm.nuts = Math.min(5, (h
 // what to draw over a home in his room (called by drawDecorScene with the thing's anchor)
 function drawHomeOverlay(r, a) {
   const sx = r.f ? -1 : 1, now = Clock.now();
+  // (the rendered ones, js/room3d.js: the whole bed / stump again with her or it in it, drawn over the empty one)
   if (r.id === 'catbed' && palAtHome('cat', now)) {
     const st = TT < HOMEV.wakeUntil ? (TT > HOMEV.wakeUntil - 1.4 && TT < HOMEV.wakeUntil - 0.5 ? 'wakeopen' : 'wake') : Math.floor(TT / 1.1) % 2;
-    drawSprite(sprite('home.catcurl|' + st), a[0], a[1], { sx, scale: a[2], shA: 0 });
+    if (!drawFurn3({ id: 'catbed_' + st, f: r.f }, a)) drawSprite(sprite('home.catcurl|' + st), a[0], a[1], { sx, scale: a[2], shA: 0 });
   }
   if (r.id === 'sqnest') {
-    const n = (S.homes.squirrel && S.homes.squirrel.nuts) || 0; if (n && palLives('squirrel')) drawSprite(sprite('home.stash|' + n), a[0], a[1], { sx, scale: a[2], shA: 0 });
-    const u = TT - HOMEV.peekT0; if (palAtHome('squirrel', now) && u >= 0 && u < 2.8) drawSprite(sprite('home.sqpeek|' + (u < 0.4 || u > 2.4 ? 0 : 1)), a[0], a[1], { sx, scale: a[2], shA: 0 });
+    const n = (S.homes.squirrel && S.homes.squirrel.nuts) || 0; if (n && palLives('squirrel') && !drawFurn3({ id: 'stash' + Math.min(5, n), f: r.f }, a)) drawSprite(sprite('home.stash|' + n), a[0], a[1], { sx, scale: a[2], shA: 0 });
+    const u = TT - HOMEV.peekT0, k = u < 0.4 || u > 2.4 ? 0 : 1;
+    if (palAtHome('squirrel', now) && u >= 0 && u < 2.8 && !drawFurn3({ id: 'sqnest_peek' + k, f: r.f }, a)) drawSprite(sprite('home.sqpeek|' + k), a[0], a[1], { sx, scale: a[2], shA: 0 });
   }
 }
 function drawHomeRun(g) {                 // the squirrel hopping in with a nut
   const r = HOMEV.run; if (!r) return; const k = ROW_K[r.row] * 0.95, u = (TT * 2.6) % 1, lift = r.phase === 'in' && u > 0.35 ? 10 * Math.sin(Math.PI * (u - 0.35) / 0.65) : 0;
   const al = r.phase === 'dive' ? 1 - clamp((TT - r.t0) / 0.5) : 1;
-  drawSprite(sprite(`visitor.squirrel|${r.phase === 'in' ? (u < 0.35 ? 'hop0' : 'hop1') : 'nibble'}`), r.x, g.rows[r.row] - 2 - lift, { sx: Math.sign(r.tx - r.x) || 1, scale: k * (r.phase === 'dive' ? 1 - 0.4 * (1 - al) : 1), alpha: al });
+  const pose = r.phase === 'in' ? (u < 0.35 ? 'hop0' : 'hop1') : 'nibble', sk = k * (r.phase === 'dive' ? 1 - 0.4 * (1 - al) : 1), y = g.rows[r.row] - 2 - lift;
+  if (ST3.meta && ST3.meta.room && hasProp3('squirrel_' + pose)) { ctx.save(); ctx.globalAlpha *= al; drawPropFoot3(ctx, 'squirrel_' + pose, r.x, y + 2, room3ParkerAt(0, 0, sk * ROOM_K)[2] * VIS3_K.squirrel, { flip: (Math.sign(r.tx - r.x) || 1) < 0 }); ctx.restore(); return; }   // the rendered one, sized like him indoors
+  drawSprite(sprite(`visitor.squirrel|${pose}`), r.x, y, { sx: Math.sign(r.tx - r.x) || 1, scale: sk, alpha: al });
 }
 // taps on the homes
 function homeTapRoom(r) {

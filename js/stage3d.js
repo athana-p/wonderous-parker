@@ -59,7 +59,7 @@ async function stage3dLook() {
   ST3.loading = null; ST3.old = ST3.cur; ST3.cur = ST3.img[key]; ST3.fadeT0 = TT;
   ST3.pkOld = ST3.pkSet && ST3.pkSet !== pkSet ? ST3.pkSet : null; ST3.todOld = ST3.tod; ST3.pkSet = pkSet; ST3.tod = tod;
   if (S.wardrobe && S.wardrobe.on) fitSet3(S.wardrobe.on, tod);                      // what he's wearing, next
-  pkSet.done.then(() => setTimeout(() => { for (const k of ['ball', 'card']) fitSet3(k, tod); }, 2000));   // the ball / card in his mouth: later, when all else is in
+  pkSet.done.then(() => setTimeout(() => { for (const k of ['ball', 'card']) fitSet3(k, tod); room3Preload(); }, 2000));   // the ball / card in his mouth, and his room (js/room3d.js): later, when all else is in
 }
 // his frames for a time of day: the set object at once (it fills in as pictures arrive), .done when they all have
 function pkLoad3(tod) {
@@ -338,20 +338,27 @@ function drawHeld3(ctx, items, view) {
 const HELD3 = ['card', 'ball', 'twig', 'duck', 'rope'];       // (and the bone while he chews, lying)
 function held3(key) { const a = key.split('|'); return a[0] === 'parker.sit' && HELD3.includes(a[5]) ? a[5] : a[0] === 'parker.lie' && a[3] === 'bone' ? 'bone' : null; }
 function parkerCenter3() { const h = anchor3('head'); return h ? [h[0], (h[1] + Y(P.d) - ST3.last.lift) / 2] : null; }
-function drawParker3(ctx, dr, alpha = 1, scaleMul = 1, extra = []) {      // extra: more layers over him (the pack, the ball or card in his mouth)
+function drawParker3(ctx, dr, alpha = 1, scaleMul = 1, extra = [], at = null) {      // extra: more layers over him (the pack, the ball or card in his mouth); at: [x, y, size] (indoors)
   const set = ST3.pkSet, fr = parkerFrame3(dr); if (!set || !fr) { ST3.last = null; return !!(set && !fr); }
   const img = set[fr.n] || set.idle0; if (!img) { ST3.last = null; return true; }      // (his first frames still on the way: a moment without him)
-  const s = depthScale(P.d) * scaleMul, c = ST3.meta.pk.crop, spot = ST3.meta.spot;
+  const s = (at ? at[2] : depthScale(P.d)) * scaleMul, c = ST3.meta.pk.crop, spot = ST3.meta.spot;
   const ax = (spot[0] - c[0]) / PX3 * s, ay = (spot[1] - c[1]) / PX3 * s, w = img.width / PX3 * s, h = img.height / PX3 * s;
   ST3.last = { n: set[fr.n] ? fr.n : 'idle0', flip: fr.flip, s, lift: dr.lift };
   const old = ST3.pkOld && (ST3.pkOld[fr.n] || ST3.pkOld.idle0), f = old ? fade3() : 1;
   const n = ST3.last.n, layers = [S.wardrobe && S.wardrobe.on, ...extra].filter(Boolean);
   const lay = tod => layers.map(k => fitSet3(k, tod)).filter(q => q && q[n]).map(q => q[n]);
-  ctx.save(); ctx.translate(P.x + (fr.shiver || 0) * s, Y(P.d) - dr.lift);
+  ctx.save(); ctx.translate((at ? at[0] : P.x) + (fr.shiver || 0) * s, (at ? at[1] : Y(P.d)) - dr.lift);
   if (fr.flip) ctx.scale(-1, 1);
-  if (old && f < 1) { ctx.globalAlpha = alpha; ctx.drawImage(old, -ax, -ay, w, h); for (const im of lay(ST3.todOld)) ctx.drawImage(im, -ax, -ay, w, h); }   // lit the old way, the new light fading in over it
-  ctx.globalAlpha = alpha * f; ctx.drawImage(img, -ax, -ay, w, h);
-  for (const im of lay(ST3.tod)) ctx.drawImage(im, -ax, -ay, w, h);         // his clothes, then the pack, then what's in his mouth
+  const tint = at && at[3], put = (ims, a) => {                // tint: [colour, amount] (indoors at night: the lamp's warm light on him)
+    ctx.globalAlpha = a; if (!tint) { for (const im of ims) ctx.drawImage(im, -ax, -ay, w, h); return; }
+    const c = ST3.tintCv || (ST3.tintCv = document.createElement('canvas')), W = ims[0].width, H = ims[0].height;
+    if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+    const x = c.getContext('2d'); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.clearRect(0, 0, W, H); for (const im of ims) x.drawImage(im, 0, 0, W, H);
+    x.globalCompositeOperation = 'source-atop'; x.globalAlpha = tint[1]; x.fillStyle = tint[0]; x.fillRect(0, 0, W, H);
+    ctx.drawImage(c, -ax, -ay, w, h);
+  };
+  if (old && f < 1) put([old, ...lay(ST3.todOld)], alpha);   // lit the old way, the new light fading in over it
+  put([img, ...lay(ST3.tod)], alpha * f);                     // his clothes, then the pack, then what's in his mouth
   ctx.restore();
   return true;
 }

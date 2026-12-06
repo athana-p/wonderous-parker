@@ -159,6 +159,45 @@ def cat(at, pose='sit', heading=-118.0):
     return G
 
 
+def cat_curl(at, state='0', heading=-110.0):
+    """curled up asleep in her bed (his room): a round loaf, the tail wrapped along the side we see, chin on her paws.
+    state: 0 | 1 (breathing in) | wake (head up, a slow blink) | wakeopen (head up, eyes open)"""
+    G = group('catCurl', at); G.rotation_euler = (0, 0, math.radians(heading))
+    fur, light = tabby('catTabY', CAT['fur'], CAT['dark'], 'Y'), skin('catLight', CAT['light'])
+    br = 1.06 if state == '1' else 1.0
+    blob('pp_catBody', [('ell', (0, -0.02, 0.1), (0.16, 0.23, 0.1 * br)), ('ell', (-0.03, -0.12, 0.1), (0.13, 0.12, 0.095 * br))], fur, parent=G)
+    blob('pp_catChest', [('ell', (0.02, 0.17, 0.08), (0.09, 0.07, 0.07))], light, parent=G)
+    for sx in (-1, 1): ball('pp_catPaw', light, (sx * 0.05 + 0.03, 0.28, 0.035), 0.04, G, (1, 1.3, 0.75))
+    tube('pp_catTail', [(0, -0.22, 0.07), (0.12, -0.2, 0.06), (0.18, -0.04, 0.05), (0.16, 0.14, 0.045), (0.08, 0.27, 0.045)], 0.036, tabby('catTabT', CAT['fur'], CAT['dark'], 'X', 6.0), G)
+    up = state in ('wake', 'wakeopen')
+    cat_head(G, (0.02, 0.21, 0.25 if up else 0.15), (0.05 if up else 0.45, 0.05, -0.55), closed=state != 'wakeopen', s=0.92)
+    return G
+
+
+def sq_peek(at, k):
+    """the squirrel looking out of its stump's round door (at = where the door's middle is, on the stump's face):
+    0 just its eyes shining in the dark, 1 its head and two paws out on the sill"""
+    G = group('sqPeek', at); G.rotation_euler = (0, 0, math.pi)          # (it faces us)
+    if not k:
+        for sx in (-1, 1):
+            ball('pp_sqPeekEye', mat('vEye', glossy, '#241712', rough=0.1, coat=1.0), (sx * 0.026, 0.0, 0.02), 0.013, G)
+            ball('pp_sqPeekShine', mat('vShine', glow, '#ffffff', 2.2), (sx * 0.026 + 0.004, 0.012, 0.026), 0.004, G)
+        return G
+    fur = skin('sqFur', SQ['fur'])
+    sq_head(G, (0, 0.05, 0.035), (0.1, 0, 0))
+    for sx in (-1, 1): ball('pp_sqPaw', fur, (sx * 0.035, 0.07, -0.085), 0.024, G, (1, 1.3, 0.7))
+    return G
+
+
+def stash(parent_at, n):
+    """the nuts it has hidden, in a little heap by its door (n = 1…5), around a point on the floor"""
+    G = group('stash', parent_at)
+    for i in range(min(5, n)):
+        x, z = [(-14, -1), (-9, -2), (-19, -2), (-12, -6), (-16, -5)][i]
+        nut(G, (x / 95 / 1.25, -0.3 + (0.02 if z < -3 else 0), 0.045 + (-z - 1) / 95 / 1.25 * 0.6), 1.7)
+    return G
+
+
 # ================= the red squirrel =================
 SQ = dict(fur='#c97338', dark='#9a5228', light='#f8e6cc', tail='#d4844a', nut='#8a5a2e')
 

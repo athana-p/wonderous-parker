@@ -200,7 +200,7 @@ function drawDecorScene(g, R, drawParker) {
     const sn = DECO.snap && DECO.snap.uid === r.uid ? [1.08, 0.96, 1][Math.min(2, Math.floor((TT - DECO.snap.t0) * 12))] : 1;
     const wig = ROOMV.wiggle && (ROOMV.wiggle.uid ? ROOMV.wiggle.uid === r.uid : ROOMV.wiggle.id === r.id) ? Math.sin((TT - ROOMV.wiggle.t0) * 24) * 0.12 * clamp(1 - (TT - ROOMV.wiggle.t0) / 0.6) : 0;
     if (isSmall(r.id)) { const s = S.shelf.find(q => 'sv:' + q.id === r.id); if (s && s.isNew) ART.draw('fx.glow', ctx, a[0], a[1] - 16, 30, '255,236,170', 0.5 + 0.15 * Math.sin(TT * 2)); }
-    drawSprite(sprite(decorKey(r)), a[0], a[1], { sx: r.f && !d.noFlip ? -1 : 1, scale: a[2] * sn, rot: wig, shA: d.flat ? 0.12 : d.kind === 'wall' ? 0.25 : 0.2 });
+    if (!drawFurn3(r, a, sn, wig)) drawSprite(sprite(decorKey(r)), a[0], a[1], { sx: r.f && !d.noFlip ? -1 : 1, scale: a[2] * sn, rot: wig, shA: d.flat ? 0.12 : d.kind === 'wall' ? 0.25 : 0.2 });     // (the rendered one: js/room3d.js)
     if (r.id === 'catbed' || r.id === 'sqnest') drawHomeOverlay(r, a);           // who lives in it (js/homes.js)
     if (r.id === 'clock' && !wig) ART.draw('live.clockHands', ctx, a[0] + CLOCK_C[0] * a[2] * sn, a[1] + CLOCK_C[1] * a[2] * sn, a[2] * sn, new Date(Clock.now()));      // the real time
     if (DECO.on && DECO.sel === r) { const rc = decorRect(r, g, a); ctx.save(); ctx.setLineDash([4, 3]); ctx.strokeStyle = 'rgba(255,250,235,0.95)'; ctx.lineWidth = 1.6; ctx.strokeRect(rc[0] - 3, rc[1] - 3, rc[2] - rc[0] + 6, rc[3] - rc[1] + 6); ctx.restore(); }
@@ -226,8 +226,8 @@ function drawDecorScene(g, R, drawParker) {
     const d = decorDef(held.id), sp = sprite(decorKey(held));
     ctx.save(); ctx.globalAlpha = DECO.held.ok ? 1 : 0.5;
     ART.draw('live.shadow.parker', ctx, a[0], a[1] + 10, 40 * a[2] * d.k * (d.kind === 'small' ? 0.6 : 1.4), 6, 0.9);
-    drawSprite(sp, a[0], a[1] - 8, { sx: held.f && !d.noFlip ? -1 : 1, scale: a[2] * 1.08, shA: 0.45 });
-    for (const o of items) if (o.surf === 'on:' + held.uid) { const b = decorAnchor(o, g); if (b) drawSprite(sprite(decorKey(o)), b[0], b[1] - 8, { sx: o.f ? -1 : 1, scale: b[2] * 1.08 }); }
+    if (!drawFurn3(held, [a[0], a[1] - 8, a[2]], 1.08)) drawSprite(sp, a[0], a[1] - 8, { sx: held.f && !d.noFlip ? -1 : 1, scale: a[2] * 1.08, shA: 0.45 });
+    for (const o of items) if (o.surf === 'on:' + held.uid) { const b = decorAnchor(o, g); if (b && !drawFurn3(o, [b[0], b[1] - 8, b[2]], 1.08)) drawSprite(sprite(decorKey(o)), b[0], b[1] - 8, { sx: o.f ? -1 : 1, scale: b[2] * 1.08 }); }
     ctx.restore();
   }
 }

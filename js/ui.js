@@ -352,7 +352,7 @@ function renderPals(body) {
   for (const k of PALS.order) {
     const p = S.pals[k], lv = palLv(k), seen = (S.visits[k] || 0) > 0, card = el('div', 'pal' + (seen ? '' : ' unknown'));
     const id = 'visitor.' + k, pose = { sparrow: 0, cat: 'sit', squirrel: 'nibble' }[k], kk = { sparrow: 1.25, cat: 0.42, squirrel: 0.7 }[k];
-    card.append(paperIcon(84, x => { if (!seen) { x.globalAlpha = 0.22; x.filter = 'grayscale(1)'; } ART.paint(id, x, pose); }, ART.get(id).box, kk));
+    card.append(portrait3(k, 84, !seen) || paperIcon(84, x => { if (!seen) { x.globalAlpha = 0.22; x.filter = 'grayscale(1)'; } ART.paint(id, x, pose); }, ART.get(id).box, kk));   // (the rendered one: js/room3d.js)
     const txt = el('div', 'pal-text');
     txt.append(el('div', 'pal-name', seen ? (p.name ? `${p.name} · ${T('vis.' + k)}` : T('vis.' + k)) : '？'));
     txt.append(el('div', 'pal-line', seen ? T(`pal.${k}.${lv}`) : T('ui.gifts.notYet')));

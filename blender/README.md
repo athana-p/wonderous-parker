@@ -78,6 +78,7 @@ venv 不放在项目里，也不打包。
   - 落地踢起的雪 `kick_snow0/1`、土 `kick_soil0/1`；雨滴 `raindrop`、溅起的水花 `splash`；
   - 雾 `fog0..2`（棉絮一样扁扁的一条，合进游戏时 `merge` 把边缘羽化）；
   - 风吹的花瓣和叶子 `bit_spring0-2`、`bit_summer0-1`、`bit_autumn0-2`、`bit_winter0-1`（叶脉比叶子浅 25%）。
+- `icons.py`：只在菜单里出现的东西（2026-12-07）：饭团 `ic_onigiri`、鸡肉干 `ic_jerky`、便当 `ic_bento`（红色饭盒，掀了盖：米饭上一颗梅子、玉子烧、西兰花）、四叶草 `ic_clover`（挂在红色小钥匙圈上）、铃铛御守 `ic_omamori`、三袋零食 `ic_seed` / `ic_nuts` / `ic_fish`（牛皮纸袋、爪印、标签上是里面的东西，袋子前面撒出来一点）。也是 props，只渲白天：`render_variants.py parts=props tods=day frames=ic_…`，没有影子。玩具、礼物、家具、纪念品、帕克穿衣服，菜单里直接用已经渲好的图（白天那套）。
 - `outfits.py` 加了 `santa`：圣诞装（红色毛毡斗篷、白毛边和白毛领、圣诞帽带白绒球），图层照旧 `layer=1 fits=santa`。
 - `souvenirs.py`：43 个纪念品（剪纸版在 `js/props.js` 的 `drawSouvenir`），每个一个函数，站在一个点上，朝镜头；大小 = 剪纸单位 × `SV_K`(0.6) / `KB`。`render_room.py parts=furn` 时加进家具的清单（`sv_地方`，和书一样是「小东西」：渲在墙前，影子落在墙上）。
 - `furniture.py`：屋里的东西，照剪纸版的大小（地上的东西 1 单位 = 1/`K_MID` 米，墙上的 1/`KB` 米）：床、两种墙架、那本书、松鼠树桩、猫窝、衣柜、地毯、坐垫、盆栽、落地灯（傍晚以后灯罩发光）、矮桌（桌面高 33）、书架（顶高 112）、钟（指针由游戏画，走真实时间）、挂毯、相框（中间是空的，游戏把明信片画在后面）。

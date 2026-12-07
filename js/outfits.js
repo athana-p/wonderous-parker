@@ -346,5 +346,5 @@ function outfitIcon(id, sz, locked) {
   const pz = ART.puppet('outfit.' + (id || 'none'), dpr * 2, 1), k = Math.min(sz / pz.box.w, sz / pz.box.h) * 0.96, w = pz.box.w * k, h = pz.box.h * k, x = cv.getContext('2d');
   x.drawImage(pz.cv, (sz - w) / 2 * dpr, (sz - h) / 2 * dpr, w * dpr, h * dpr);
   if (locked) { x.globalCompositeOperation = 'source-in'; x.fillStyle = '#d8c8b0'; x.fillRect(0, 0, cv.width, cv.height); }
-  return cv;
+  return pic3Into(cv, outfitPics3(id) || [], { fit: 0.92, thr: 200, fade: true, tint: locked ? '#d8c8b0' : null });     // (him rendered, sitting, once the pictures are in: js/room3d.js)
 }

@@ -142,3 +142,60 @@ function portrait3(k, size, dim) {
   x.drawImage(im, bx, by, bw, bh, (size * dpr - bw * s) / 2, (size * dpr - bh * s) / 2, bw * s, bh * s);
   return c;
 }
+
+// ---------- the menus' little pictures (stage 11): the rendered things, in daylight, fitted into the menus' canvases ----------
+// A menu canvas is painted the paper way first; once its rendered picture(s) are in, the same canvas is redrawn with them.
+const PIC3 = {};
+function pic3(src) {                                   // src: under img3d/, without .webp
+  let p = PIC3[src];
+  if (!p) { PIC3[src] = p = { img: null, done: false, wait: [] }; load3(src + '.webp').then(i => { p.img = i; p.done = true; const w = p.wait; p.wait = []; for (const f of w) f(); }); }
+  return p;
+}
+function picBox3(im, thr = 40) {                      // where the thing is in its picture (thr: how solid a pixel must be; higher leaves its shadow out)
+  const key = '_box' + thr; if (im[key]) return im[key];
+  const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d'); x.drawImage(im, 0, 0);
+  const d = x.getImageData(0, 0, c.width, c.height).data; let x0 = c.width, y0 = c.height, x1 = 0, y1 = 0;
+  for (let y = 0; y < c.height; y++) for (let i = 0; i < c.width; i++) if (d[(y * c.width + i) * 4 + 3] > thr) { if (i < x0) x0 = i; if (i > x1) x1 = i; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  return (im[key] = x1 > x0 ? [x0, y0, x1 - x0 + 1, y1 - y0 + 1] : [0, 0, im.width, im.height]);
+}
+// the thing without the faint shadow it casts (the souvenirs were rendered against the wall: their shadow is on it)
+function picSolid3(im) {
+  if (im._solid) return im._solid;
+  const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d'); x.drawImage(im, 0, 0);
+  const g = x.getImageData(0, 0, c.width, c.height), d = g.data;
+  for (let i = 3; i < d.length; i += 4) d[i] = Math.max(0, Math.min(255, (d[i] - 110) * 255 / 145));
+  x.putImageData(g, 0, 0); return (im._solid = c);
+}
+// redraw canvas c (size css px square, or o.w × o.h) with the pictures srcs (layered: the first one sets the frame) once
+// they are all in. o: fit (share of the box, 0.9), thr (picBox3), foot, fade (the sides), alpha, gray (not had yet), tint (a flat colour: locked), then (cb)
+function pic3Into(c, srcs, o = {}) {
+  srcs = srcs.filter(Boolean); if (!srcs.length || !ST3.meta) return c;
+  const ps = srcs.map(pic3), draw = () => {
+    if (ps.some(p => !p.done)) return; const ims = ps.map(p => p.img); if (!ims[0]) return;
+    const [bx, by, bw, bh] = picBox3(ims[0], o.thr), W = c.width, H = c.height, s = Math.min(W / bw, H / bh) * (o.fit || 0.9);
+    const x = c.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.filter = 'none'; x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, W, H);
+    if (o.alpha != null) x.globalAlpha = o.alpha; if (o.gray) x.filter = 'grayscale(1)';
+    const dx = (W - bw * s) / 2, dy = o.foot ? H - bh * s - H * 0.04 : (H - bh * s) / 2;
+    for (const im of ims) if (im) x.drawImage(im, dx - bx * s, dy - by * s, im.width * s, im.height * s);      // (the whole picture: a shadow left out of the box still shows, softly)
+    if (o.fade) { const g = x.createLinearGradient(0, 0, W, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.12, '#000'); g.addColorStop(0.88, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)');
+      x.globalCompositeOperation = 'destination-in'; x.globalAlpha = 1; x.filter = 'none'; x.fillStyle = g; x.fillRect(0, 0, W, H); x.globalCompositeOperation = 'source-over'; }     // (a shadow running off the side: faded, not cut)
+    if (o.tint) { x.globalCompositeOperation = 'source-in'; x.globalAlpha = 1; x.filter = 'none'; x.fillStyle = o.tint; x.fillRect(0, 0, W, H); x.globalCompositeOperation = 'source-over'; }
+    if (o.then) o.then();
+  };
+  if (ps.every(p => p.done)) draw(); else for (const p of ps) if (!p.done) p.wait.push(draw);
+  return c;
+}
+// which picture: a shop item (food, charms and snacks were made for the menus; toys are the yard's), a gift, a visitor,
+// a piece of furniture or a souvenir (the room's), Parker in an outfit (sitting, by day)
+const ITEM_PIC3 = { ball: 'ball0', temari: 'temari0' };
+function itemPic3(id) {
+  const it = ITEM[id], n = it && /food|charm|snack/.test(it.cat) ? 'ic_' + id : ITEM_PIC3[id] || id;
+  return ST3.meta && ST3.meta.props && ST3.meta.props[n] ? 'pk_day/pp_' + n : null;
+}
+const propPic3 = n => ST3.meta && ST3.meta.props && ST3.meta.props[n] ? 'pk_day/pp_' + n : null;
+const furnPic3 = id => ST3.meta && ST3.meta.room && ST3.meta.room.furn && ST3.meta.room.furn[id] ? 'room_day/f_' + id : null;
+function outfitPics3(id) {
+  if (!ST3.meta || !ST3.meta.pk || !(ST3.meta.pk.frames || {}).sit0) return null;
+  if (id && !(ST3.meta.fits && ST3.meta.fits[id] && ST3.meta.fits[id].sit0)) return null;
+  return ['pk_day/pk_sit0', id ? `pk_day/fit_${id}/sit0` : null];
+}

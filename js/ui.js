@@ -8,7 +8,7 @@ function iconCanvas(draw, size = 48) {
   c.width = size * dpr; c.height = size * dpr; c.style.width = c.style.height = size + 'px';
   const x = c.getContext('2d'); x.scale(dpr, dpr); x.translate(size / 2, size / 2); draw(x, size); return c;
 }
-const itemIcon = (id, size = 52) => iconCanvas(c => ART.paint('item.' + id, c, size / 60), size);
+const itemIcon = (id, size = 52) => pic3Into(iconCanvas(c => ART.paint('item.' + id, c, size / 60), size), [itemPic3(id)]);     // (the rendered one once it's in: js/room3d.js)
 function coinMini() { return iconCanvas(c => { c.translate(-1, 36 * 0.62); c.scale(0.62, 0.62); ART.paint('ui.coin', c); }, 18); }
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 
@@ -77,7 +77,7 @@ function renderShop(body) {
 function furnIcon(id, sz = 52) {
   const c = document.createElement('canvas'), dpr = Math.min(2, window.devicePixelRatio || 1); c.width = c.height = sz * dpr; c.style.width = c.style.height = sz + 'px'; c.className = 'furn-ico';
   const x = c.getContext('2d'), sp = sprite(decorDef(id).key), k = Math.min(sz * 1.5 / sp.w, sz * 1.05 / sp.h) * dpr;
-  x.drawImage(sp.img, (sz * dpr - sp.w * k) / 2, (sz * dpr - sp.h * k) / 2, sp.w * k, sp.h * k); return c;
+  x.drawImage(sp.img, (sz * dpr - sp.w * k) / 2, (sz * dpr - sp.h * k) / 2, sp.w * k, sp.h * k); return pic3Into(c, [furnPic3(id)], { fit: 0.95 });
 }
 function renderFurnShop(body) {
   const room = houseLevel() >= 2;
@@ -239,23 +239,31 @@ function renderMail(body) {
 }
 function renderShelf(body) {
   body.append(houseCard());
-  if (S.furn && S.furn.book) { const b = el('button', 'pill btn wide book-btn'); b.append(iconCanvas(c => { c.translate(0, 16); c.scale(0.8, 0.8); ART.paint('furn.book', c, []); }, 34), document.createTextNode(T('book.title'))); b.onclick = () => openBook(); body.append(b); }
+  if (S.furn && S.furn.book) { const b = el('button', 'pill btn wide book-btn'); b.append(pic3Into(iconCanvas(c => { c.translate(0, 16); c.scale(0.8, 0.8); ART.paint('furn.book', c, []); }, 34), [furnPic3('book')]), document.createTextNode(T('book.title'))); b.onclick = () => openBook(); body.append(b); }
   body.append(el('p', 'note', T('ui.shelf.note')));
   const rows = Math.ceil(DESTS.length / 4), dpr = Math.min(2, window.devicePixelRatio || 1), W = 340, H = 26 + rows * 108, c = document.createElement('canvas');
   c.width = W * dpr; c.height = H * dpr; c.className = 'shelf'; const x = c.getContext('2d'); x.scale(dpr, dpr);
-  ART.paint('ui.shelf.back', x, W, H);
-  const have = Object.fromEntries(S.shelf.map(s => [s.id, s]));
+  const have = Object.fromEntries(S.shelf.map(s => [s.id, s])), sv3 = DESTS.filter(d => have[d.id]).map(d => furnPic3('sv_' + d.id)).filter(Boolean);
+  const paint = () => {                     // the rendered souvenirs (js/room3d.js) once they are all in, each as big as the others in the room
+    const ims = sv3.map(k => PIC3[k] && PIC3[k].img).filter(Boolean), ok = sv3.length && ims.length === sv3.length && sv3.every(k => PIC3[k].done);
+    const k3 = ok ? Math.min(...ims.map(im => { const b = picBox3(picSolid3(im)); return Math.min(70 / b[3], 74 / b[2]); })) : 0;
+    x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W, H);
+    ART.paint('ui.shelf.back', x, W, H);
   for (let r = 0; r < rows; r++) {
     const by = 92 + r * 108;
     ART.paint('ui.shelf.board', x, W, by);
     for (let k = 0; k < 4; k++) {
-      const d = DESTS[r * 4 + k]; if (!d) continue; const cx = 48 + k * 81, s = have[d.id];
-      if (s) { if (s.isNew) ART.draw('fx.glow', x, cx, by - 26, 44, '255,236,170', 0.7); x.save(); x.translate(cx, by); ART.paint('souvenir.' + d.id, x, 1); x.restore(); }
+      const d = DESTS[r * 4 + k]; if (!d) continue; const cx = 48 + k * 81, s = have[d.id], p3 = s && ok && PIC3[furnPic3('sv_' + d.id)];
+      if (s) { if (s.isNew) ART.draw('fx.glow', x, cx, by - 26, 44, '255,236,170', 0.7);
+        if (p3 && p3.img) { const im = picSolid3(p3.img), [bx, b0, bw, bh] = picBox3(im); x.drawImage(im, bx, b0, bw, bh, cx - bw * k3 / 2, by + 1 - bh * k3, bw * k3, bh * k3); }
+        else { x.save(); x.translate(cx, by); ART.paint('souvenir.' + d.id, x, 1); x.restore(); } }
       else ART.paint('ui.shelf.empty', x, cx, by);
       x.fillStyle = s ? '#6b4a3f' : 'rgba(107,74,63,0.4)'; x.font = `600 11px ${FONT}`; x.textAlign = 'center';
       x.fillText(s ? T('sv.' + d.id) : (d.rare ? '★' : '?'), cx, by + 26);
     }
   }
+  };
+  paint(); if (sv3.length && !sv3.every(k => pic3(k).done)) pic3Into(document.createElement('canvas'), sv3, { then: paint });     // (repainted once every one is in)
   body.append(c);
 }
 
@@ -269,7 +277,7 @@ function renderGifts(body) {
   const grid = el('div', 'gifts');
   for (const g of GIFTS) {
     const n = S.giftBox[g] || 0, cell = el('div', 'gift-cell' + (n ? '' : ' none'));
-    const ic = paperIcon(64, x => { if (!n) { x.globalAlpha = 0.18; x.filter = 'grayscale(1)'; } ART.paint('gift.' + g, x); }, ART.get('gift.' + g).box, 1.7);
+    const ic = pic3Into(paperIcon(64, x => { if (!n) { x.globalAlpha = 0.18; x.filter = 'grayscale(1)'; } ART.paint('gift.' + g, x); }, ART.get('gift.' + g).box, 1.7), [propPic3('gift_' + g)], n ? { fit: 0.8 } : { fit: 0.8, alpha: 0.18, gray: true });
     cell.append(ic, el('div', 'gift-name', n ? T('gift.' + g) : (g === 'clover' || GIFT_RARE[g] ? '★ ?' : '?')), el('div', 'gift-count', n ? '× ' + n : ''));
     grid.append(cell);
   }
@@ -279,7 +287,7 @@ function renderGifts(body) {
   for (const [v, id, pose, k] of [['sparrow', 'visitor.sparrow', 0, 1.5], ['cat', 'visitor.cat', 'sit', 0.5], ['squirrel', 'visitor.squirrel', 'nibble', 0.8]]) {
     const draw = x => ART.paint(id, x, pose), box = ART.get(id).box;
     const n = S.visits[v] || 0, cell = el('div', 'gift-cell' + (n ? '' : ' none'));
-    cell.append(paperIcon(72, x => { if (!n) x.globalAlpha = 0.25; draw(x); }, box, k), el('div', 'gift-name', T('vis.' + v)), el('div', 'gift-count', n ? T('ui.gifts.times').replace('{n}', n) : T('ui.gifts.notYet')));
+    cell.append(pic3Into(paperIcon(72, x => { if (!n) x.globalAlpha = 0.25; draw(x); }, box, k), [propPic3(PORTRAIT3[v])], n ? {} : { alpha: 0.25 }), el('div', 'gift-name', T('vis.' + v)), el('div', 'gift-count', n ? T('ui.gifts.times').replace('{n}', n) : T('ui.gifts.notYet')));
     who.append(cell);
   }
   body.append(who);
@@ -359,7 +367,7 @@ function renderPals(body) {
     if (palLives(k)) txt.append(el('div', 'pal-line home', '⌂ ' + T('pal.home.' + k)));
     if (seen) {
       const gs = GIFTS.filter(g => p.gifts[g]);
-      if (gs.length) { const row = el('div', 'pal-gifts'); for (const g of gs) { const chip = el('span', 'pal-gift'); chip.append(paperIcon(26, x => ART.paint('gift.' + g, x), ART.get('gift.' + g).box, 0.7), document.createTextNode('× ' + p.gifts[g])); chip.title = T('gift.' + g); row.append(chip); } txt.append(row); }
+      if (gs.length) { const row = el('div', 'pal-gifts'); for (const g of gs) { const chip = el('span', 'pal-gift'); chip.append(pic3Into(paperIcon(26, x => ART.paint('gift.' + g, x), ART.get('gift.' + g).box, 0.7), [propPic3('gift_' + g)], { fit: 0.85 }), document.createTextNode('× ' + p.gifts[g])); chip.title = T('gift.' + g); row.append(chip); } txt.append(row); }
       else txt.append(el('div', 'pal-line dim', T('ui.pals.noGifts')));
     }
     if (lv >= 2) {

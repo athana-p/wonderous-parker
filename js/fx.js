@@ -21,6 +21,8 @@ ART.def('fx.bubble', { kind: 'kept', group: 'fx', box: { w: 32, h: 32, ox: 16, o
   return cv;
 } });
 ART.def('live.bubble', { kind: 'live', group: 'live', note: '(ctx, x, y, r, wobble, alpha)', draw: (ctx, x, y, r, w, a) => {
+  const im3 = typeof propImg3 === 'function' && propImg3('bubble');           // the rendered one (blender/bits.py): its middle and width from the picture
+  if (im3) { const [mx, my, mw] = propMid3(im3), k = r * 2 / mw; ctx.save(); ctx.globalAlpha = a; ctx.translate(x, y); ctx.scale(w, 1 / w); ctx.drawImage(im3, -mx * k, -my * k, im3.width * k, im3.height * k); ctx.restore(); return; }
   const im = ART.kept('fx.bubble');
   ctx.save(); ctx.globalAlpha = a; ctx.drawImage(im, x - r * w, y - r / w, r * 2 * w, r * 2 / w); ctx.restore();
 } });
@@ -80,6 +82,17 @@ ART.def('live.tugRope', { kind: 'live', group: 'live', note: 'the tug rope betwe
   const sag = Math.max(0, len - dist) * 0.55, w = lerp(6, 3.6, tension), pts = [];
   for (let i = 0; i <= N; i++) { const u = i / N, wob = Math.sin(t * (tugging ? 26 : 6) + u * 9) * (tugging ? 0.6 + 1.6 * tension : 0.4) * Math.sin(Math.PI * u); pts.push([lerp(bx, ax, u) + nx * wob, lerp(by, ay, u) + sag * Math.sin(Math.PI * u) + ny * wob]); }
   ctx.save(); castShadow(ctx, c => { c.beginPath(); c.moveTo(...pts[0]); pts.forEach(p => c.lineTo(...p)); c.lineWidth = w; c.strokeStyle = '#000'; c.stroke(); }, 3, 1, 3, 0.25); ctx.restore();
+  const seg = typeof propImg3 === 'function' && propImg3('ropeseg'), knot = seg && propImg3('ropeknot');
+  if (seg) {                                       // the rendered rope (blender/bits.py): a slice of its picture along each piece, as thick as it's pulled
+    if (!seg._rope) { const [mx, my, mw] = propMid3(seg); seg._rope = { x0: mx - mw / 2, y: my, w: mw }; }
+    const R = seg._rope, th = R.w / 22;                                       // (the rope is about 1/22 as thick as it is long in its picture)
+    for (let i = 0; i < N; i++) {
+      const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], l = Math.hypot(x1 - x0, y1 - y0) + 0.6, sx = R.x0 + R.w * (i % 4) / 4;      // (four slices round and round: the twist runs on)
+      ctx.save(); ctx.translate(x0, y0); ctx.rotate(Math.atan2(y1 - y0, x1 - x0)); ctx.drawImage(seg, sx, R.y - th, R.w / 4, th * 2, 0, -w, l, w * 2); ctx.restore();
+    }
+    if (knot) { const [kx, ky, kw] = propMid3(knot), k = w * 2.2 / kw; for (const [x, y] of [[ax, ay], [bx, by]]) ctx.drawImage(knot, x - kx * k, y - ky * k, knot.width * k, knot.height * k); }
+    return;
+  }
   for (let i = 0; i < N; i++) piece(ctx, slab(pts[i], pts[i + 1], w), i % 2 ? '#f6efe2' : '#5b8ed1', { mul: 0.3 });
   for (const [x, y] of [[ax, ay], [bx, by]]) piece(ctx, circ(x, y, w * 0.95), '#5b8ed1', { mul: 0.3 });
 } });
@@ -89,6 +102,17 @@ ART.def('live.kiteString', { kind: 'live', group: 'live', note: 'from your hand 
 } });
 ART.KITE_BOWS = ['#f5c04a', '#5b8ed1', '#e2574a'];        // the colours of the kite tail's bows, in order
 ART.def('live.sprinklerWater', { kind: 'live', group: 'live', note: 'each drop is a short paper strip pointing the way it flies: (ctx, [[x, y, dx, dy, young], …])', draw: (ctx, drops) => {
+  const im3 = typeof propImg3 === 'function' && propImg3('drop');            // rendered drops (blender/bits.py), their tails trailing behind them
+  if (im3) {
+    const [mx, my, mw] = propMid3(im3);
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(226,241,252,0.5)';       // a faint jet behind each drop, so they read as water and not beads
+    ctx.beginPath(); for (const [x, y, dx, dy] of drops) { ctx.moveTo(x - dx * 1.6, y - dy * 1.6); ctx.lineTo(x, y); } ctx.stroke(); ctx.restore();
+    for (const [x, y, dx, dy, young] of drops) {
+      const L = Math.hypot(dx, dy) || 1, k = 3.4 / mw, st = Math.min(1.6, 0.8 + L / 10);
+      ctx.save(); ctx.globalAlpha = young ? 0.9 : 0.7; ctx.translate(x, y); ctx.rotate(Math.atan2(-dx / L, dy / L)); ctx.scale(1, st); ctx.drawImage(im3, -mx * k, -my * k, im3.width * k, im3.height * k); ctx.restore();
+    }
+    return;
+  }
   ctx.save(); ctx.lineCap = 'round';
   for (const [x, y, dx, dy, young] of drops) {
     ctx.strokeStyle = young ? 'rgba(240,248,255,0.95)' : 'rgba(170,214,244,0.92)'; ctx.lineWidth = 2.2;

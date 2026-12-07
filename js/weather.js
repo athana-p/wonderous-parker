@@ -244,7 +244,19 @@ function updateWeather(dt, wx, H, t) {
 // drawn over the yard, before the time-of-day light, so night tints it too
 function drawWeather(ctx, wx, H, t, res) {
   const img = wxSprites(res);
-  if (WXP.drops.length) {
+  const P3 = n => typeof propImg3 === 'function' && propImg3(n), rd = P3('raindrop'), sp = P3('splash');
+  if (WXP.drops.length && rd) {                    // rendered raindrops and splashes (blender/bits.py)
+    const [mx, my, mw] = propMid3(rd);
+    ctx.lineCap = 'round';
+    for (const ci of [0, 1]) {                     // a faint streak behind each drop, so it reads as falling rain, then the drop itself
+      ctx.strokeStyle = ci ? 'rgba(206,226,244,0.5)' : 'rgba(236,244,253,0.6)'; ctx.lineWidth = 1.3; ctx.beginPath();
+      for (const d of WXP.drops) if (d.c === ci) { ctx.moveTo(d.x + d.len * 0.08, d.y - d.len); ctx.lineTo(d.x, d.y); }
+      ctx.stroke();
+    }
+    for (const d of WXP.drops) { const k = 3.4 / mw; ctx.save(); ctx.globalAlpha = d.c ? 0.8 : 0.95; ctx.translate(d.x, d.y); ctx.rotate(-0.08); ctx.drawImage(rd, -mx * k, -(my + rd.height * 0.3) * k, rd.width * k, rd.height * k); ctx.restore(); }
+    if (sp) { const [sx, sy, sw] = propMid3(sp); for (const s of WXP.splashes) { const u = s.age / 0.28, k = (5 + u * 10) / sw; ctx.globalAlpha = 1 - u; ctx.drawImage(sp, s.x - sx * k, s.y - sy * k, sp.width * k, sp.height * k); } }
+    ctx.globalAlpha = 1;
+  } else if (WXP.drops.length) {
     const cols = ['rgba(236,244,253,0.85)', 'rgba(206,226,244,0.8)'];
     for (const ci of [0, 1]) {
       ctx.fillStyle = cols[ci]; ctx.beginPath();
@@ -263,13 +275,19 @@ function drawWeather(ctx, wx, H, t, res) {
   ctx.globalAlpha = 1;
   const bits = img.bit[WXP.season || 'spring'];
   for (const b of WXP.bits) {
-    const im = bits[b.i % bits.length], w = 20 * b.s, h = 14 * b.s;
-    ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.rot); ctx.scale(1, 0.55 + 0.45 * Math.abs(Math.sin(t * 2.2 + b.ph))); ctx.drawImage(im, -w / 2, -h / 2, w, h); ctx.restore();
+    const r3 = bitImg3(WXP.season || 'spring', b.i), im = r3 || bits[b.i % bits.length], w = 20 * b.s;
+    ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.rot); ctx.scale(1, 0.55 + 0.45 * Math.abs(Math.sin(t * 2.2 + b.ph))); bitDraw(ctx, im, w * (WXP.season === 'spring' ? 0.5 : 0.75), r3); ctx.restore();
   }
   if (wx.kind === 'fog') {
     if (!WXP.fog) WXP.fog = buildFog(res);
     ctx.fillStyle = 'rgba(238,240,245,0.22)'; ctx.fillRect(0, 0, SCENE_W, H);
     [[H - 300, 5, 0.55], [H - 190, -7, 0.45], [H - 95, 9, 0.4]].forEach(([y, sp, a], i) => {
+      const f3 = P3('fog' + i);
+      if (f3) {                                    // soft cotton-wool banks (blender/bits.py), side by side, drifting
+        const [mx, my, mw] = propMid3(f3), k = 300 / mw, bw = mw * k * 0.92, x = ((t * sp) % bw + bw) % bw;
+        ctx.globalAlpha = a * 1.1; for (let j = -1; j * bw < SCENE_W + bw; j++) ctx.drawImage(f3, x + j * bw - mx * k, y - my * k * 1.5 + 20, f3.width * k, f3.height * k * 1.5);
+        return;
+      }
       const L = WXP.fog[i], w = L.w, x = ((t * sp) % w + w) % w;
       ctx.globalAlpha = a; drawLayer(ctx, L, x - w, y); drawLayer(ctx, L, x, y);
     });
@@ -277,9 +295,17 @@ function drawWeather(ctx, wx, H, t, res) {
   }
 }
 // one bit that Parker can chase (windy days)
+// a petal or leaf of the season: the rendered one (blender/bits.py: bit_<season><i>), sized like the paper one
+const BIT3_N = { spring: 3, summer: 2, autumn: 3, winter: 2 };
+function bitImg3(season, i) { return (typeof propImg3 === 'function' && propImg3(`bit_${season}${i % (BIT3_N[season] || 1)}`)) || null; }
+// draw a bit at the origin, `w` across: the rendered one by its own outline (kept in shape), the paper one filling w x 0.7w
+function bitDraw(ctx, im, w, r3) {
+  if (r3) { const [mx, my, mw] = propMid3(im), k = w / mw; ctx.drawImage(im, -mx * k, -my * k, im.width * k, im.height * k); }
+  else ctx.drawImage(im, -w / 2, -w * 0.35, w, w * 0.7);
+}
 function drawBit(ctx, season, i, x, y, rot, s = 1.3) {
-  const bits = wxSprites(WXP.res || 2).bit[season], im = bits[i % bits.length], w = 20 * s, h = 14 * s;
-  ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.drawImage(im, -w / 2, -h / 2, w, h); ctx.restore();
+  const bits = wxSprites(WXP.res || 2).bit[season], r3 = bitImg3(season, i), im = r3 || bits[i % bits.length], w = 20 * s;
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot); bitDraw(ctx, im, w * (season === 'spring' ? 0.5 : 0.75), r3); ctx.restore();
 }
 
 // ---- art list: weather (drawn fresh every frame)

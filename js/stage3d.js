@@ -304,9 +304,11 @@ function drawPropAt3(ctx, n, x, y, s, o = {}) {
 }
 // a floating effect drawn where the paper one was (fx.heart / fx.z / fx.puff / fx.flake), about `size` scene units across
 function drawFxProp3(ctx, key, x, y, o) {
-  const n = { 'fx.heart': 'heart', 'fx.z': 'z', 'fx.puff': 'puff', 'fx.flake': 'flake0' }[key], img = n && propImg3(n); if (!img) return false;
-  const size = { heart: 15, z: 16, puff: 24, flake0: 7 }[n] * (o.scale || 1), s = size / (propMid3(img)[2] / PX3);
-  return drawPropAt3(ctx, n, x, y, s, { alpha: o.alpha, rot: o.rot });
+  const [k0, a1, a2] = key.split('|');
+  const n = { 'fx.heart': 'heart', 'fx.z': 'z', 'fx.puff': 'puff', 'fx.flake': 'flake0', 'fx.seed': 'seed', 'fx.petal': 'petal', 'fx.drop': 'drop',
+    'fx.dust': (a1 === '#f4f7fb' ? 'kick_snow' : 'kick_soil') + (+a2 || 0) }[k0], img = n && propImg3(n); if (!img) return false;     // (fx.dust|colour|size: what his paws kick up)
+  const size = { heart: 15, z: 16, puff: 24, flake0: 7, seed: 9, petal: 7, drop: 6, kick_snow0: 7, kick_snow1: 9, kick_soil0: 5.5, kick_soil1: 7 }[n] * (o.scale || 1), s = size / (propMid3(img)[2] / PX3);
+  return drawPropAt3(ctx, n, x, y, s, { alpha: (o.alpha == null ? 1 : o.alpha) * (n.startsWith('kick_soil') ? 0.8 : 1), rot: o.rot });     // (the earth a bit see-through: a light scuff, not clods)
 }
 // what he holds in his mouth: the side-on picture when he is side-on, the front one when he faces us; walking away it is
 // hidden behind his head (drawn before him)
@@ -381,7 +383,8 @@ function fitSet3(fit, tod) {
 }
 // a rendered dandelion (the fluffy puffs are still the paper ones for now)
 function drawDandy3(ctx, f, grow, sw) {
-  const img = ST3.pkSet && ST3.pkSet.dandy; if (!img || f.kind === 'puff') return false;
+  if (f.kind === 'puff') return hasProp3('dandypuff') && drawProp3(ctx, 'dandypuff', f.x, f.d, { k: 0.2 + 0.8 * grow, rot: sw, alpha: Math.min(1, grow * 3) });   // gone to seed (blender/bits.py)
+  const img = ST3.pkSet && ST3.pkSet.dandy; if (!img) return false;
   const s = depthScale(f.d) * (0.2 + 0.8 * grow), c = ST3.meta.dandy.crop, spot = ST3.meta.spot;
   const ax = (spot[0] - c[0]) / PX3 * s, ay = (spot[1] - c[1]) / PX3 * s;
   const old = ST3.pkOld && ST3.pkOld.dandy, k = old ? fade3() : 1, a = Math.min(1, grow * 3), w = img.width / PX3 * s, h = img.height / PX3 * s;

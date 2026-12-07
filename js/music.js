@@ -15,6 +15,9 @@ const INST = {
   piano: { a: 0.006, d: 2.4, parts: [[1, 1, 1, 'triangle'], [2, 0.32, 0.55, 'sine'], [3, 0.1, 0.3, 'sine']] },           // a warm soft piano
   celesta: { a: 0.003, d: 2.1, parts: [[1, 1, 1, 'sine'], [4, 0.24, 0.22, 'sine'], [2, 0.1, 0.5, 'sine']] },             // celesta
   bell: { a: 0.002, d: 1.8, parts: [[1, 1, 1, 'sine'], [2.76, 0.3, 0.45, 'sine'], [5.4, 0.12, 0.22, 'sine']] },          // little bell (snow sparkles)
+  uke: { a: 0.003, d: 0.6, parts: [[1, 1, 1, 'triangle'], [2, 0.35, 0.4, 'sine'], [3, 0.15, 0.25, 'sine'], [4, 0.06, 0.15, 'sine']] },   // a bright ukulele (birthdays)
+  glock: { a: 0.002, d: 1.6, parts: [[1, 1, 1, 'sine'], [2.71, 0.25, 0.35, 'sine'], [5.15, 0.08, 0.15, 'sine'], [2, 0.08, 0.5, 'sine']] },   // glockenspiel (Christmas)
+  zheng: { a: 0.003, d: 1.3, parts: [[1, 1, 1, 'triangle'], [2, 0.4, 0.5, 'sine'], [3, 0.2, 0.3, 'sine'], [4, 0.1, 0.2, 'sine']] },      // a guzheng-ish pluck (Spring Festival)
 };
 
 // the four season themes. root = midi note of the key; progressions are scale degrees (0 = I), one chord per bar
@@ -32,6 +35,42 @@ const MUSIC_THEMES = {
     rhythms: [[4, 4], [6, 2], [2, 2, 4], [-4, 2, 2], [3, 1, 4], [4, 2, 2]], ends: [[8], [6, -2], [4, -4]],
     progs: [[0, 3, 0, 4], [5, 3, 0, 4], [3, 3, 0, 0], [0, 5, 3, 4]] },
 };
+
+// the festival pieces (2026-12-07, the user's wish): they take over from the season's while the decorations are up —
+// the birthdays (one piece for all three), Christmas (12-20 to 12-26), the Spring Festival (New Year's Eve and 15 days).
+// Extra fields: bar (eighths in a bar, 8 if not given), perc (the percussion), strictPenta (only do re mi sol la),
+// glideP (a share of notes that slide in, like a guzheng), quote (now and then a tune everyone knows: FEST_QUOTES)
+Object.assign(MUSIC_THEMES, {
+  birthday: { root: 67, bpm: 128, bar: 6, mel: 'box', melOct: 0, melV: 0.075, penta: false, breath: 0.2, acc: 'waltz', perc: 'party', padWave: 'sine', padV: 0.03, lp: 4600, wet: 0.2, quote: 'birthday',
+    rhythms: [[2, 2, 2], [3, 1, 2], [2, 1, 1, 2], [4, 2], [1, 1, 2, 2], [2, 2, 1, 1]], ends: [[6], [4, -2], [2, 4]],
+    progs: [[0, 3, 4, 0], [0, 5, 3, 4], [3, 4, 0, 0], [0, 1, 4, 0], [5, 3, 4, 0]] },
+  xmas: { root: 62, bpm: 104, mel: 'glock', melOct: 1, melV: 0.06, penta: false, breath: 0.2, acc: 'trot', perc: 'sleigh', padWave: 'triangle', padV: 0.03, lp: 4600, wet: 0.3, quote: 'xmas',
+    rhythms: [[2, 2, 4], [2, 2, 2, 2], [1, 1, 2, 4], [3, 1, 2, 2], [2, 1, 1, 4], [-2, 2, 2, 2]], ends: [[8], [4, -4], [2, 2, 4]],
+    progs: [[0, 5, 1, 4], [0, 3, 4, 0], [3, 4, 2, 5], [0, 3, 0, 4], [5, 1, 4, 0]] },
+  cny: { root: 62, bpm: 112, mel: 'zheng', melOct: 1, melV: 0.07, penta: true, strictPenta: true, glideP: 0.18, breath: 0.2, acc: 'gong', perc: 'luogu', padWave: 'sine', padV: 0.026, lp: 4200, wet: 0.22, quote: 'cny',
+    rhythms: [[2, 2, 2, 2], [1, 1, 2, 2, 2], [2, 1, 1, 4], [3, 1, 2, 2], [1, 1, 1, 1, 4], [2, 2, 4]], ends: [[4, 4], [2, 2, 4], [8]],
+    progs: [[0, 5, 3, 4], [0, 4, 5, 3], [3, 4, 0, 0], [0, 3, 4, 0], [5, 3, 4, 0]] },
+});
+// the tunes everyone knows (all long out of copyright), in the piece's key: per bar [length in eighths, scale step (0 = its
+// key note, -3 = the sol below; null = a rest)], and the chord under each bar. Happy Birthday; Jingle Bells (the chorus);
+// 新年好 (the Chinese New Year song, on the old tune of Clementine)
+const qBars = bars => bars.map(b => { let at = 0; const out = []; for (const [len, i] of b) { if (i != null) out.push({ at, len, i }); at += len; } return out; });
+const JB = [[[2, 2], [2, 2], [4, 2]], [[2, 2], [2, 2], [4, 2]], [[2, 2], [2, 4], [3, 0], [1, 1]], [[8, 2]]];
+const FEST_QUOTES = {
+  birthday: { bar: 6, prog: [0, 0, 4, 4, 0, 0, 3, 4, 0], bars: qBars([[[4, null], [1, -3], [1, -3]], [[2, -2], [2, -3], [2, 0]], [[4, -1], [1, -3], [1, -3]], [[2, -2], [2, -3], [2, 1]],
+    [[4, 0], [1, -3], [1, -3]], [[2, 4], [2, 2], [2, 0]], [[2, -1], [2, -2], [1, 3], [1, 3]], [[2, 2], [2, 0], [2, 1]], [[6, 0]]]) },
+  xmas: { bar: 8, prog: [0, 0, 0, 0, 3, 0, 1, 4, 0, 0, 0, 0, 3, 0, 4, 0], bars: qBars([...JB, [[2, 3], [2, 3], [3, 3], [1, 3]], [[2, 3], [2, 2], [2, 2], [1, 2], [1, 2]], [[2, 2], [2, 1], [2, 1], [2, 2]], [[4, 1], [4, 4]],
+    ...JB, [[2, 3], [2, 3], [3, 3], [1, 3]], [[2, 3], [2, 2], [2, 2], [1, 2], [1, 2]], [[2, 4], [2, 4], [2, 3], [2, 1]], [[8, 0]]]) },
+  cny: { bar: 6, prog: [0, 0, 0, 4, 4, 4, 0, 4, 0], bars: qBars([[[4, null], [1, 0], [1, 0]], [[2, 0], [2, -3], [1, 2], [1, 2]], [[2, 2], [2, 0], [1, 0], [1, 2]], [[2, 4], [2, 4], [1, 3], [1, 2]],
+    [[4, 1], [1, 1], [1, 2]], [[2, 3], [2, 3], [1, 2], [1, 1]], [[2, 2], [2, 0], [1, 0], [1, 2]], [[2, 1], [2, -3], [1, -1], [1, 1]], [[6, 0]]]) },
+};
+// which festival piece today, if any (js/fest3d.js festToday): a birthday on the day itself wins over the Spring Festival
+function festMusic(t) {
+  if (typeof festToday !== 'function' || typeof Clock === 'undefined') return null;
+  t = t || Clock.now(); const f = festToday(t);
+  if (f.bday) { const ds = festDays(FESTIVALS.find(x => x.id === f.bday), new Date(t).getFullYear()); if (!f.cny || (ds && ds[0] === dateKey(t))) return 'birthday'; }
+  return f.cny ? 'cny' : f.xmas ? 'xmas' : null;
+}
 
 // how the weather (and the time of day) flavours the theme
 //   dens: share of melody notes kept · acc: share of accompaniment kept · tempo × · lp × (darker) · wet + (echo) · vol ×
@@ -73,6 +112,7 @@ function makeBar(th, rhythm, deg, prev, end) {
       let i = Math.max(0, Math.min(11, prev + mv));
       if (at % 4 === 0 || len >= 4) i = nearChord(th, i, deg);                 // strong beats and long notes sit on the chord
       else if (th.penta && (i % 7 === 3 || i % 7 === 6) && !chordCls(th, deg).includes(i % 7)) i += mv >= 0 ? 1 : -1;   // breezy: skip the 4th and 7th
+      if (th.strictPenta && (((i % 7) + 7) % 7 === 3 || ((i % 7) + 7) % 7 === 6)) i += mv >= 0 ? 1 : -1;            // (the Spring Festival: only do re mi sol la)
       out.push({ at, len, i }); prev = i;
     }
     at += len;

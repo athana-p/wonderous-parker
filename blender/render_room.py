@@ -10,6 +10,7 @@ import room, parker
 
 OUT = sys.argv[1]; ARGS = dict(a.split('=') for a in sys.argv[2:] if '=' in a); QUICK = 'quick' in sys.argv[2:]
 LV = int(ARGS.get('lv', 3)); TODS = ARGS.get('tods', 'morning,day,dusk,night').split(','); PARTS = ARGS.get('parts', 'sample').split(',')
+room.set_level(LV)                                   # (its floor's depth: the big house's is deeper)
 PX = float(ARGS.get('px', 1.0 if QUICK else 1.95))
 TEX = os.environ.get('TEX_DIR') or tempfile.mkdtemp(); os.makedirs(OUT, exist_ok=True)
 # the light in the room at each time of day: the sky outside (seen through the open front: soft fill), the sun through the
@@ -30,6 +31,8 @@ fl = bpy.data.lights.new('fill', 'AREA'); fl.shape = 'RECTANGLE'; fl.size = 8; f
 fo.location = (0, -7, 4.5); fo.rotation_euler = Vector((0, 7, -4.2)).to_track_quat('-Z', 'Y').to_euler()
 
 R = room.build(LV, TEX, ARGS.get('wall'), ARGS.get('floor'))
+for o in bpy.data.objects:                 # the hanging lamp's bulb and shade show no reflection in the floor (the big house's deeper floor caught it: a pale blob)
+    if o.name.split('.')[0] in ('rm_bulb', 'rm_shade', 'roomLamp'): o.visible_glossy = False
 cam, (x0, top, W, H) = room.camera(sc, room.ROOMS[LV]['w'], PX)
 MP = os.path.join(OUT, f'room{LV}_meta.json')
 meta = json.load(open(MP)) if os.path.exists(MP) else {}                      # (a later run adds to it: furn, then layers)
@@ -90,8 +93,11 @@ if 'sample' in PARTS:
             G = build(at)
             if isinstance(where, int) and kind != 'flat':                    # the further rows a little smaller, as on screen: no — the camera does that
                 pass
+    if len(room.ROWS) > 3 and ARGS.get('furn', '1') == '1':                 # a deeper room: a few things in its new front rows too
+        for name, x, row in ((('rug', 300, 4), ('lowtable', 300, 4), ('cushion', 440, 4), ('plant', 600, 3)) if LV == 3 else (('rug', 180, 4), ('cushion', 300, 4))):
+            furniture.CATALOG[name][0](floor_at(x, row))
     P = parker.build('open', 'open', tex_dir=TEX)
-    pp_ = floor_at(w * (0.36 if LV == 3 else 0.55), 1); kw = dict(sit=1, heading=math.radians(-138))
+    pp_ = floor_at(w * (0.36 if LV == 3 else 0.55), int(ARGS.get('prow', 1))); kw = dict(sit=1, heading=math.radians(-138))
     if ARGS.get('pose'):                          # trying out a pose at the window: pose=sill_sit | sill_rear (x = the first window, back row)
         win = room.ROOMS[LV]['windows'][0]; pp_ = floor_at(win['x'], 0); kw = dict(heading=math.radians(2))
         kw.update(dict(sit=1, pitch=-0.45) if ARGS['pose'] == 'sill_sit' else dict(rear=1, reach=float(ARGS.get('reach', 1.0)), pitch=-0.35))
@@ -104,15 +110,15 @@ if 'check' in PARTS:
     # does the picture land where the page puts it? a few points on the back wall and the floor, scene units (y from F1)
     from bpy_extras.object_utils import world_to_camera_view
     bpy.context.view_layer.update(); w = room.ROOMS[LV]['w']
-    for name, p_, want in (('wall foot x=14', Vector((room.wx(w, 14), 0, 0)), (14, -92)), ('ceiling x=w-14', Vector((room.wx(w, w - 14), 0, room.WALL_H)), (w - 14, -92 - 292)),
-                           ('middle row x=w/2', floor_at(w / 2, 1), (w / 2, 46 - 92)), ('front edge', Vector((0, -room.FD, 0)), (w / 2, 0))):
+    for name, p_, want in (('wall foot x=14', Vector((room.wx(w, 14), 0, 0)), (14, -room.FRONT)), ('ceiling x=w-14', Vector((room.wx(w, w - 14), 0, room.WALL_H)), (w - 14, -room.FRONT - 292)),
+                           ('middle row x=w/2', floor_at(w / 2, 1), (w / 2, 46 - room.FRONT)), ('front edge', Vector((0, -room.FD, 0)), (w / 2, 0))):
         v = world_to_camera_view(sc, cam, p_); got = (v.x * W / PX + x0, (1 - v.y) * H / PX + top)
         print('check', name, 'want', want, 'got', tuple(round(g, 1) for g in got), flush=True)
 
 
 def crop(xs0, xs1, ys0, ys1):
     """render only a part of the picture, given in scene units (x along the room; y from F1, down is +); returns its top-left in px"""
-    w = room.ROOMS[LV]['w']; X0, X1, T, B = -16, w + 16, -532, 118
+    w = room.ROOMS[LV]['w']; X0, X1, T, B = -16, w + 16, -(440 + room.FRONT), 118
     u0, u1 = max(0.0, (xs0 - X0) / (X1 - X0)), min(1.0, (xs1 - X0) / (X1 - X0)); v0, v1 = max(0.0, 1 - (ys1 - T) / (B - T)), min(1.0, 1 - (ys0 - T) / (B - T))
     sc.render.use_border = True; sc.render.use_crop_to_border = True
     sc.render.border_min_x, sc.render.border_max_x, sc.render.border_min_y, sc.render.border_max_y = u0, u1, v0, v1
@@ -135,6 +141,7 @@ def mesh_tree(obs):
 # the walls and floors the page can put on (js/decor.js LOOKS: the house's own, then the shop's), named as the page names them
 WALLS = {'base': room.ROOMS[LV]['wall'], 'stripe': 'stripe', 'gingham': 'gingham', 'paw': 'paw'}
 FLOORS = {'base': room.ROOMS[LV]['floor'], 'herring': 'herring', 'checker': 'checker', 'terra': 'terra'}
+want = lambda k: k in ARGS.get('layers', 'shell,wall,floor,door').split(',')     # layers=floor: just the floors
 if 'layers' in PARTS:
     # the room in layers, each time of day: the shell; each wall; each floor; the door shut and open
     for o in R['door']['open']: o.hide_render = True
@@ -152,19 +159,19 @@ if 'layers' in PARTS:
         look(tod); d = os.path.join(OUT, f'room{LV}_{tod}'); os.makedirs(d, exist_ok=True)
         show(walls, 'base'); show(floors, 'base')
         only(R['shell']); sc.render.use_border = False; m['shell'] = [0, 0]
-        render(os.path.join(d, 'shell.png'), 12 if QUICK else 64)
-        for k in walls:
-            show(walls, k); only(walls[k]); m['wall'] = crop(0, w, -400, -86)
+        if want('shell'): render(os.path.join(d, 'shell.png'), 12 if QUICK else 64)
+        for k in (walls if want('wall') else []):
+            show(walls, k); only(walls[k]); m['wall'] = crop(0, w, -room.FRONT - 308, -room.FRONT + 6)
             render(os.path.join(d, f'wall_{k}.png'), 12 if QUICK else 64)
         show(walls, 'base')
-        for k in floors:
-            show(floors, k); only(floors[k]); m['floor'] = crop(-4, w + 4, -100, 2)
+        for k in (floors if want('floor') else []):
+            show(floors, k); only(floors[k]); m['floor'] = crop(-4, w + 4, -room.FRONT - 8, 2)
             render(os.path.join(d, f'floor_{k}.png'), 12 if QUICK else 64)
         show(floors, 'base')
         dd = room.ROOMS[LV]['door']
-        for st, obs in (('door0', R['door']['shut']), ('door1', R['door']['open'])):
+        for st, obs in ((('door0', R['door']['shut']), ('door1', R['door']['open'])) if want('door') else ()):
             for o in R['door']['shut'] + R['door']['open']: o.hide_render = o not in obs
-            only(obs); m['door'] = crop(dd['x'] - dd['w'] / 2 - 14, dd['x'] + dd['w'] / 2 + 14, -92 - dd['h'] - 12, -86)
+            only(obs); m['door'] = crop(dd['x'] - dd['w'] / 2 - 14, dd['x'] + dd['w'] / 2 + 14, -room.FRONT - dd['h'] - 12, -room.FRONT + 6)
             render(os.path.join(d, f'{st}.png'), 12 if QUICK else 64)
         for o in R['door']['open']: o.hide_render = True
         for o in R['door']['shut']: o.hide_render = False
@@ -199,14 +206,14 @@ if 'furn' in PARTS:
             for o in [floor_ob, *wall_ob]: o.hide_render = o not in catch       # (the other one would shade the catcher too)
             for o in obs: o.visible_shadow = True
             # its box on screen: hw either side of it, up above and dn below its point (paper units, scaled like it)
-            if kind in ('floor', 'flat'): ax, ay = REF_X, room.ROWS[REF_ROW] - 92
-            else: ax, ay = REF_X, -92 - (300 - REF_YC) + (0 if kind == 'wall' else 0)
-            if kind == 'small': ay = -92 - (300 - REF_YC) * 1.0 - 0.1 * 0       # (the book stands a little out from the wall: near enough)
+            if kind in ('floor', 'flat'): ax, ay = REF_X, room.ROWS[REF_ROW] - room.FRONT
+            else: ax, ay = REF_X, -room.FRONT - (300 - REF_YC)
+            
             sk = k / (room.K_MID if kind in ('floor', 'flat') else room.KB)
             mg = 12                                     # room round it for its soft shadow (faded out at the edges afterwards: fade_edges.py)
             c = crop(ax - (hw + mg) * sk, ax + (hw + mg) * sk, ay - (up + mg) * sk, ay + (dn + mg) * sk)
             render(os.path.join(d, f'f_{name}.png'), 8 if QUICK else 48)
-            fm[name] = {'crop': c, 'at': [round((ax + 16) * PX, 1), round((ay + 532) * PX, 1)], 'kind': kind}
+            fm[name] = {'crop': c, 'at': [round((ax + 16) * PX, 1), round((ay + 440 + room.FRONT) * PX, 1)], 'kind': kind}
             for o in catch: o.is_shadow_catcher = False
             for o in [floor_ob, *wall_ob]: o.hide_render = False
         furniture.clear(); sc.render.use_border = False

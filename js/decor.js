@@ -36,7 +36,7 @@ const DECOR_DEFAULT = {
   2: [['bed', { x: 300, row: 1 }], ['shelfL', { x: 100, yc: 64 }], ['shelfL', { x: 280, yc: 64 }], ['shelfS', { x: 300, yc: 150 }], ['shelfS', { x: 300, yc: 232 }], ['shelfS', { x: 170, yc: 232 }]],
   3: [['bed', { x: 540, row: 1 }], ['shelfL', { x: 100, yc: 62 }], ['shelfL', { x: 268, yc: 62 }], ['shelfL', { x: 436, yc: 62 }], ['shelfS', { x: 572, yc: 62 }], ['shelfS', { x: 572, yc: 150 }], ['shelfL', { x: 250, yc: 240 }]],
 };
-const ROW_K = [0.94, 1, 1.06], SMALL_GAP = 30, DECOR_LIFT = 64;
+const ROW_K = [0.94, 1, 1.06, 1.122, 1.183, 1.244], SMALL_GAP = 30, DECOR_LIFT = 64;     // each floor row's size (the camera's: 1 + 0.00224 × its depth on screen; the big house has six)
 const DECO = { on: false, press: null, held: null, sel: null, snap: null, ptr: null };
 
 const isSmall = id => id.startsWith('sv:');
@@ -67,7 +67,7 @@ function decorRect(r, g, a = decorAnchor(r, g)) {
 }
 // the places a small thing can sit: the three floor rows, the window sills, the top of every shelf
 function decorSurfaces(g, R, skipUid) {
-  const out = [0, 1, 2].map(i => ({ key: 'row:' + i, x0: 26, x1: R.w - 26, y: g.rows[i], row: i }));
+  const out = [...Array(roomRows()).keys()].map(i => ({ key: 'row:' + i, x0: 26, x1: R.w - 26, y: g.rows[i], row: i }));
   R.windows.forEach((w, i) => out.push({ key: 'sill:' + i, x0: w.x - w.w / 2 + 4, x1: w.x + w.w / 2 - 4, y: g.C + w.top + w.h + 6 }));
   for (const h of decorItems()) { const d = decorDef(h.id); if (d.surf && h.uid !== skipUid) out.push({ key: 'on:' + h.uid, ...hostSurf(h, g) }); }
   return out;
@@ -153,7 +153,8 @@ function autoPlaceFloor(id) {
   const g = roomGeom(), R = roomR(), mid = R.w / 2, flat = DECOR[id].flat;
   const offRug = (x, row) => flat || (!decorItems().some(r => r.id === 'rug' && r.row === row && Math.abs(r.x - x) < 130)       // (stage 6) keep the middle of a rug free for him to roll on,
     && !(row === 0 && R.windows.some(w => Math.abs(w.x - x) < 90)));                                                             // and the floor under the windows free for him to look out — if there's room elsewhere
-  for (const row of DECOR[id].rows || [0, 1, 2]) for (const pass of [0, 1]) for (let d = 0; d < R.w / 2; d += 12) for (const x of d ? [mid + d, mid - d] : [mid]) if ((pass || offRug(x, row)) && decorValid({ uid: -1, id, x, row }, g, R)) return decorAdd(id, { x, row });
+  const all = [...Array(roomRows()).keys()], rowsFor = DECOR[id].rows ? [...DECOR[id].rows, ...all.filter(i => i > 2)] : all;     // (the big house's three new front rows come after a thing's own favourites)
+  for (const row of rowsFor) for (const pass of [0, 1]) for (let d = 0; d < R.w / 2; d += 12) for (const x of d ? [mid + d, mid - d] : [mid]) if ((pass || offRug(x, row)) && decorValid({ uid: -1, id, x, row }, g, R)) return decorAdd(id, { x, row });
   return null;
 }
 function decorEnsure() {
@@ -209,8 +210,8 @@ function drawDecorScene(g, R, drawParker) {
   for (const r of items) if (decorDef(r.id).kind === 'wall') put(r);
   for (const r of items) if ((r.surf || '').startsWith('sill:')) put(r);
   const sp = P.inRoom && P.present && roomSpot(), prow = P.inRoom && P.present ? (sp ? sp.row : Math.min(2, Math.floor(roomRowF() + 1e-6))) : -1;
-  for (let row = 0; row < 3; row++) for (const r of items) if (decorDef(r.id).flat && r.row === row) put(r);     // rugs lie under everything
-  for (let row = 0; row < 3; row++) {
+  for (let row = 0; row < roomRows(); row++) for (const r of items) if (decorDef(r.id).flat && r.row === row) put(r);     // rugs lie under everything
+  for (let row = 0; row < roomRows(); row++) {
     for (const r of items.filter(o => decorDef(o.id).kind === 'floor' && !decorDef(o.id).flat && o.row === row).sort((a, b) => a.x - b.x)) put(r);
     for (const r of items) if (r.surf === 'row:' + row) put(r);
     if (row === prow) drawParker(row);
@@ -291,7 +292,7 @@ function pickUp(rec, off, fromTray) {
 function decorDragTo(x, y) {
   const H = DECO.held; if (!H) return; DECO.ptr = [x, y];
   const g = roomGeom(), R = roomR(), r = H.rec, d = decorDef(r.id), ax = x + ROOMV.cam + H.off[0], ay = y + H.off[1];
-  if (d.kind === 'floor') { let best = 1; for (let i = 0; i < 3; i++) if (Math.abs(g.rows[i] - ay) < Math.abs(g.rows[best] - ay)) best = i; r.row = best; r.x = clamp(ax, 30, R.w - 30); H.free = null; }
+  if (d.kind === 'floor') { let best = 1; for (let i = 0; i < roomRows(); i++) if (Math.abs(g.rows[i] - ay) < Math.abs(g.rows[best] - ay)) best = i; r.row = best; r.x = clamp(ax, 30, R.w - 30); H.free = null; }
   else if (d.kind === 'wall') { r.x = clamp(ax, 30, R.w - 30); r.yc = clamp(ay - g.C, 14, g.F0 - g.C - 30); H.free = null; }
   else { const s = bestSurface(ax, ay, g, R, r); H.free = [ax, ay, 1]; if (s) { r.surf = s.key; r.x = clamp(ax, s.x0, s.x1); r.dx = s.host ? r.x - s.host.x : 0; } else r.surf = null; }
   H.ok = y < trayTop() - 6 && decorValid(r, g, R);

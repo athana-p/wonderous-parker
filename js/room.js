@@ -10,17 +10,18 @@
 const ROOMS = [null, null,
   { level: 2, w: 400, wall: 'logs', floor: 'planks', side: 'logs', roof: '#7189bd', roofD: '#556c9f',
     door: { x: 62, w: 56, h: 118, col: '#9a6242', colD: '#7e4c31' }, windows: [{ x: 170, w: 100, h: 84, top: 96 }],
-    lamp: 300 },
+    lamp: 300, front: 92 },
   { level: 3, w: 640, wall: 'cream', floor: 'honey', side: 'siding', roof: '#e8604c', roofD: '#c94b3b',
     door: { x: 72, w: 58, h: 124, col: '#5b8ed1', colD: '#3f6fb0' }, windows: [{ x: 252, w: 100, h: 88, top: 100 }, { x: 444, w: 100, h: 88, top: 100 }],
-    lamp: 348 },
+    lamp: 348, front: 182 },     // (front: how deep the floor is on screen — the big house's is three rows deeper, six in all: user, 2026-12-07)
 ];
 const ROOM_K = 1.05, ROOM_D = 90, SV_K = 0.6, SV_SLOT = 32;      // his size indoors; the souvenirs' size and spacing on the shelves
 const ROOMV = { on: false, cam: 0, trans: null, followAt: null, drag: null, doorOpenUntil: 0, wiggle: null };
 const roomR = () => ROOMS[Math.max(2, houseLevel())];
+const roomRows = () => Math.round((roomR().front - 2) / 30);       // floor rows: 3 in the cabin, 6 in the big house
 function roomGeom() {
-  const lift = ROOMV.lift || 0, F1 = V.H - 118 - lift, F0 = F1 - 92, C = F0 - 300;      // lift: raised while decorating, so the floor clears the tray
-  return { F0, F1, C, lift, row: F0 + 46, rows: [F0 + 16, F0 + 46, F0 + 76], ground: F1 + 22 };
+  const R = roomR(), lift = ROOMV.lift || 0, F1 = V.H - 118 - lift, F0 = F1 - R.front, C = F0 - 300;      // lift: raised while decorating, so the floor clears the tray
+  return { F0, F1, C, lift, row: F0 + 46, rows: Array.from({ length: roomRows() }, (_, i) => F0 + 16 + 30 * i), ground: F1 + 22 };     // a floor row every 30 units
 }
 
 // ---------- the art ----------
@@ -73,7 +74,7 @@ function roomFloor(c, style, x, y, w, h) {
 }
 function roomShell(lv, H, res, look, wall, floor) {
   const R = ROOMS[lv], w = R.w;
-  const F1 = H - 118, F0 = F1 - 92, C = F0 - 300, ground = F1 + 22;
+  const F1 = H - 118, F0 = F1 - R.front, C = F0 - 300, ground = F1 + 22;      // (the big house's floor is deeper)
   const L = makeLayer(-16, C - 140, w + 16, H, Math.min(res, lv === 3 ? 2 : 3)), c = L.ctx, K = YARD_LOOK[look] || YARD_LOOK.spring;
   const peakY = C - (lv === 3 ? 110 : 124);
   // the ground the house stands on
@@ -250,7 +251,7 @@ function leaveRoomNow() {
 // round the furniture instead of through it (stage 6). On his bed or a cushion, P.onBed + P.bedUid say which.
 const rowD = r => ROOM_D + (r - 1) * 30;
 const NAP_LIFT = { bed: 10, cushion: 15 };                    // what he sleeps on indoors, and how high its top is
-function roomRowF() { return clamp(1 + (P.d - ROOM_D) / 30 + (P.dOff || 0), 0, 2); }
+function roomRowF() { return clamp(1 + (P.d - ROOM_D) / 30 + (P.dOff || 0), 0, roomRows() - 1); }
 function roomSpot() { if (!P.onBed) return null; const r = (P.bedUid && decorByUid(P.bedUid)) || decorBed(); return r && NAP_LIFT[r.id] != null ? r : null; }
 const napSpots = () => decorItems().filter(r => NAP_LIFT[r.id] != null);
 // things standing on the floor that he walks round (rugs lie flat: he walks on them)
@@ -349,7 +350,10 @@ function roomPickNext() {
   if (k === 'catnap') { const b = decorItems().find(r => r.id === 'catbed'); return roomGo(clamp(cn[0], 44, R.w - 44), b ? b.row : 1, () => faceThen(cn[1], () => { setMode('nap', rand([20, 40])); const [hx, hy] = roomParkerCenter(); fx({ type: 'spr', key: 'fx.heart', x: hx, y: hy - 30, vy: -20, sway: 1, life: 1.6, scale: 0.8 }); })); }   // a nap next to the cat in her bed
   if (k === 'catsniff') return checkThing(cb);                                  // she's out: her bed still smells of her
   const lo = 44, hi = R.w - 44;
-  if (k === 'walk') { const x = roomFreeX(clamp(P.x + (Math.random() < 0.5 ? -1 : 1) * (60 + Math.random() * 180), lo, hi)); return goTo(x, ROOM_D, Math.random() < 0.4 ? () => setMode('sniff', rand(HABITS.duration.sniff)) : null); }
+  if (k === 'walk') {                         // a wander: in the big house's deep room, often out into one of the rows nearer us
+    const n = roomRows(), row = n > 3 && Math.random() < 0.6 ? 1 + Math.floor(Math.random() * (n - 1)) : 1, x = roomFreeX(clamp(P.x + (Math.random() < 0.5 ? -1 : 1) * (60 + Math.random() * 180), lo, hi), row);
+    return roomGo(x, row, Math.random() < 0.4 ? () => setMode('sniff', rand(HABITS.duration.sniff)) : () => setMode('sit', rand([3, 6])));
+  }
   if (k === 'sniff') { const [tx] = things[Math.floor(Math.random() * things.length)], side = tx > P.x ? 1 : -1, x = roomFreeX(clamp(tx - 46 * side, lo, hi)); return goTo(x, ROOM_D, () => faceThen(Math.sign(tx - x) || side, () => setMode('sniff', rand([2, 3.5])))); }
   if (k === 'bed') return roomBed(Math.random() < 0.5 ? 'lie' : 'nap');
   if (k === 'window') { if (lookOut(win)) return; const w = R.windows[Math.floor(Math.random() * R.windows.length)], x = roomFreeX(w.x - 20); return goTo(x, ROOM_D, () => faceThen(Math.sign(w.x - x) || 1, () => setMode('admire', rand([2.5, 4])))); }   // something under every window: he looks up at one from where he can
@@ -370,8 +374,8 @@ function roomLayer() {
 }
 function roomParkerScreen() {
   const g = roomGeom(), sp = roomSpot(); if (sp) return [P.x - ROOMV.cam, g.rows[sp.row] - NAP_LIFT[sp.id], ROOM_K * ROW_K[sp.row]];      // on his bed or a cushion
-  const f = roomRowF(), i = Math.min(1, Math.floor(f)), u = f - i;
-  return [P.x - ROOMV.cam, lerp(g.rows[i], g.rows[i + 1], u), ROOM_K * lerp(ROW_K[i], ROW_K[i + 1], u)];
+  const f = roomRowF(), i = Math.min(roomRows() - 2, Math.floor(f)), u = f - i;
+  return [P.x - ROOMV.cam, lerp(g.rows[i], g.rows[i + 1], u), ROOM_K * lerp(ROW_K[i], ROW_K[i + 1], u)];     // (i: the row in front of him, up to the last but one)
 }
 function drawRoom() {
   if (drawRoom3()) return;                        // the rendered room, once its pictures are in (js/room3d.js)

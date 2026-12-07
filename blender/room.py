@@ -25,8 +25,16 @@ K_MID = 95.0                           # scene units per metre in the middle row
 KB = K_MID / (1 + 46 * A)              # scene units per metre on the back wall (≈ 86)
 HC = 1 / (KB * A)                      # camera height above the floor (≈ 5.2 m)
 ZB = 11.68 * 115 / K_MID               # camera to the back wall (≈ 14.1 m; the room's look is the same at any size)
-FD = ZB * (1 - 1 / (1 + 92 * A))       # floor depth, back wall to the front edge (≈ 2.4 m)
-ROWS = (16, 46, 76)
+# the floor's front edge, in scene units in front of F0: the cabin keeps three rows (92); the big house is three rows
+# deeper (182: six rows, user 2026-12-07). Same camera, so the walls, the furniture and Parker look just as before.
+FRONTS = {2: 92, 3: 182}
+FRONT = FD = ROWS = None
+def set_level(lv):
+    global FRONT, FD, ROWS
+    FRONT = float(os.environ.get('ROOM_FRONT') or FRONTS[lv])
+    FD = ZB * (1 - 1 / (1 + FRONT * A))                  # floor depth, back wall to the front edge (≈ 2.4 m with three rows)
+    ROWS = tuple(range(16, int(FRONT) - 15, 30))         # (16, 46, 76, …): a row every 30 units
+set_level(2)
 # the paper rooms (js/room.js ROOMS)
 ROOMS = {
     2: dict(w=400, door=dict(x=62, w=56, h=118, col='#9a6242', colD='#7e4c31'), windows=[dict(x=170, w=100, h=84, top=96)], lamp=300,
@@ -64,7 +72,7 @@ def row_k(off):
 
 def camera(sc, w, px):
     """the level, lens-shifted camera; the picture covers x -16 … w + 16 and from 532 above F1 to 118 below it"""
-    x0, x1, top, bot = -16, w + 16, -532, 118          # (y from F1, down is +)
+    x0, x1, top, bot = -16, w + 16, -(440 + FRONT), 118          # (y from F1, down is +; 532 above it with the usual floor)
     W, H = round((x1 - x0) * px), round((bot - top) * px)
     cam = bpy.data.objects.get('roomcam') or bpy.data.objects.new('roomcam', bpy.data.cameras.new('roomcam'))
     if cam.name not in sc.collection.objects: link(cam)
@@ -73,7 +81,7 @@ def camera(sc, w, px):
     f_px = KB * ZB * px; d.lens = f_px * d.sensor_width / W
     cx = (x0 + x1) / 2; cam.location = (wx(w, cx), -ZB, HC); cam.rotation_euler = (math.pi / 2, 0, 0)
     # the horizon (camera height) is at F0 - KB*HC on screen; the picture's middle at (top + bot) / 2 from F1
-    yh = -92 - KB * HC; ymid = (top + bot) / 2
+    yh = -FRONT - KB * HC; ymid = (top + bot) / 2
     d.shift_x = 0.0; d.shift_y = (ymid - yh) * px / W * -1        # (with the sensor fitted to the width, the shift is in widths)
     d.dof.use_dof = False
     sc.render.resolution_x, sc.render.resolution_y = W, H

@@ -57,7 +57,7 @@ function room3Outside(ctx, g, R) {
 }
 // the room's own layers for one set, in room coordinates (the caller has moved to the room's slide)
 function room3Layers(ctx, set, g, R, alpha) {
-  const m = room3Meta(set.lv), px = m.px, x0 = -16, y0 = g.F1 - 532, look = S.roomLook || {};
+  const m = room3Meta(set.lv), px = m.px, x0 = -16, y0 = g.F1 + (m.top != null ? m.top : -532), look = S.roomLook || {};
   const at = (img, c) => { if (img) ctx.drawImage(img, x0 + c[0] / px, y0 + c[1] / px, img.width / px, img.height / px); };
   ctx.save(); ctx.globalAlpha *= alpha;
   at(set.wall[look.wall || 'base'] || set.wall.base, m.crops.wall);

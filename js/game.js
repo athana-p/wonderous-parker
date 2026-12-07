@@ -1125,9 +1125,10 @@ function snowmanTick() {                 // appear with the snow, melt slowly wi
   const now = Clock.now(), snowy = WX.look === 'snow', m = S.snowman;
   if (snowy && (!m || m.twig)) { S.snowman = { stage: 0, x: SNOWMAN_SPOT.x, d: SNOWMAN_SPOT.d, meltFrom: null, melt: 0 }; writeSave(S); return; }
   if (!m || m.twig) return;
-  if (snowy) { if (m.meltFrom) { m.meltFrom = null; writeSave(S); } return; }
-  if (!m.meltFrom) { m.meltFrom = now - (m.melt || 0) * MELT_MS; writeSave(S); }
-  m.melt = clamp((now - m.meltFrom) / MELT_MS);
+  if (snowy) { if (m.meltFrom) { m.meltFrom = null; m.meltMs = null; writeSave(S); } return; }
+  const ms = WX.season === 'winter' ? MELT_MS : MELT_MS / 8;        // (out of winter it goes fast: a quarter of an hour)
+  if (!m.meltFrom || m.meltMs !== ms) { m.meltFrom = now - (m.melt || 0) * ms; m.meltMs = ms; writeSave(S); }
+  m.melt = clamp((now - m.meltFrom) / ms);
   if (m.melt >= 1) { S.snowman = m.stage === 3 ? { twig: true, x: m.x, d: m.d } : null; writeSave(S); }
 }
 function snowmanTap(x, y) {
@@ -1156,7 +1157,7 @@ function drawSnowmanItem() {
   if (m.twig) { if (!drawProp3(ctx, 'twig', m.x + 6, m.d)) drawSprite(sprite('item.twig|0.8'), m.x + 6, Y(m.d) - 3, { scale: s, rot: 0.12 }); return; }
   const u = clamp((TT - SNOWPOP.t0) / 0.5), pop = u < 1 ? [0.5, 0.8, 1.08, 0.97, 1, 1][Math.floor(u * 6)] : 1;   // rolls in on twos
   const melt = m.melt || 0, n3 = m.stage === 0 ? 'snowman0_0' : melt > 0.92 ? (m.stage === 3 ? 'snowmanGone' : 'snowman0_0') : `snowman${m.stage}_${melt < 0.25 ? 0 : melt < 0.6 ? 1 : 2}`;
-  const k3 = melt > 0.92 && m.stage !== 3 ? Math.max(0.2, 1 - (melt - 0.92) * 8) * 0.7 : 1;      // (what's left of a small one)
+  const k3 = m.stage === 0 ? 1 - 0.75 * melt : melt > 0.92 && m.stage !== 3 ? Math.max(0.2, 1 - (melt - 0.92) * 8) * 0.7 : 1;      // (the plain pile shrinks as it melts; what's left of a small one)
   if (drawProp3(ctx, n3, m.x, m.d, { k: pop * k3 })) return;
   drawSprite(sprite(`prop.snowman|${m.stage}|${Math.round((m.melt || 0) * 10)}`), m.x, Y(m.d), { scale: s * pop });
 }

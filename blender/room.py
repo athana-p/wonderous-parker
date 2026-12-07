@@ -289,14 +289,15 @@ def build(lv, tex_dir, wall=None, floor=None):
     fr_ = S(shape_prism('rm_dframe', arch((d['w'] + 12) / KB, (d['h'] + 6) / KB - (d['w'] + 12) / KB / 2), 0.04, M['trim'], loc=(dx, -0.035 + dy, 0.0), bevel=0.01))
     cu = shape_prism('rm_dframeCut', arch(d['w'] / KB, d['h'] / KB - d['w'] / KB / 2), 0.2, None, loc=(dx, -0.1 + dy, -0.05)); cu.hide_render = True
     m_ = fr_.modifiers.new('hole', 'BOOLEAN'); m_.operation = 'DIFFERENCE'; m_.object = cu; m_.solver = 'EXACT'
-    # the door: shut (painted planks, gold knob) and open (dark, a slice of green outside)
+    # the door: shut (painted planks, gold knob) and open (just the leaf, swung back: the doorway is left empty, so the game's
+    # outside shows through it as it does through the windows — user, 2026-12-07; the dark doorway and its slice of green went)
     dcol = felt(f'r_door{lv}', d['col'], d['colD'], sheen=0.5, sub=0.05, bump=0.2, scale=80, var_scale=4); dw, dh = d['w'] / KB, d['h'] / KB
     out['door']['shut'].append(shape_prism('rm_door', arch(dw, dh - dw / 2), 0.03, dcol, loc=(dx, -0.055 + dy, 0.0), bevel=0.008))
     for k in (1, 2, 3):
         out['door']['shut'].append(_rbox('rm_doorL', felt(f'r_doorL{lv}', d['colD'], sheen=0.3), (dx - dw / 2 + k * dw / 4, -0.073 + dy, (dh - dw / 2) / 2), (0.012, 0.006, dh - dw / 2 - 0.04), bevel=0.003))
     out['door']['shut'].append(ball('rm_knob', M['gold'], (dx + dw / 2 - 10 / KB, -0.085 + dy, dh * 0.45), 0.026))
-    out['door']['open'].append(shape_prism('rm_doorway', arch(dw, dh - dw / 2), 0.02, M['dark'], loc=(dx, -0.02 + dy, 0.0)))
-    out['door']['open'].append(_rbox('rm_doorOut', felt('r_doorOut', '#a6d878', sheen=0.5), (dx + 6 / KB, -0.035 + dy, (dh * 0.42) / 2), (dw - 24 / KB, 0.01, dh * 0.42)))
+    # out['door']['open'].append(shape_prism('rm_doorway', arch(dw, dh - dw / 2), 0.02, M['dark'], loc=(dx, -0.02 + dy, 0.0)))
+    # out['door']['open'].append(_rbox('rm_doorOut', felt('r_doorOut', '#a6d878', sheen=0.5), (dx + 6 / KB, -0.035 + dy, (dh * 0.42) / 2), (dw - 24 / KB, 0.01, dh * 0.42)))
     out['door']['open'].append(_rbox('rm_doorLeaf', dcol, (dx - dw / 2 + 5 / KB, -0.12 + dy, (dh - dw / 2 + dw / 2) / 2), (10 / KB, 0.2, dh - 0.02), bevel=0.008))
     # the lamp hanging from the ledge
     lx = wx(w, R['lamp'])

@@ -235,7 +235,7 @@ function drawDecorScene(g, R, drawParker) {
 // what is under a point of the room (front to back)
 function decorHit(rx, y, g = roomGeom()) {
   const items = decorItems(), order = [];
-  for (let row = 2; row >= 0; row--) { for (const r of items) if (r.surf === 'row:' + row) order.push(r); for (const r of items.filter(o => decorDef(o.id).kind === 'floor' && o.row === row)) { for (const o of items) if (o.surf === 'on:' + r.uid) order.push(o); order.push(r); } }
+  for (let row = roomRows() - 1; row >= 0; row--) { for (const r of items) if (r.surf === 'row:' + row) order.push(r); for (const r of items.filter(o => decorDef(o.id).kind === 'floor' && o.row === row)) { for (const o of items) if (o.surf === 'on:' + r.uid) order.push(o); order.push(r); } }
   order.sort((a, b) => !!decorDef(a.id).flat - !!decorDef(b.id).flat);       // rugs last: anything standing on one is picked first
   for (const r of items) if ((r.surf || '').startsWith('sill:')) order.push(r);
   for (const r of items.filter(o => decorDef(o.id).kind === 'wall')) { for (const o of items) if (o.surf === 'on:' + r.uid) order.push(o); order.push(r); }

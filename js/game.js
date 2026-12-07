@@ -611,7 +611,10 @@ function drawScene() {
   drawKiteShadow();
   drawNestYard();                                 // the sparrow's nest under the cottage's eave (js/homes.js)
   const mail = S.mail.length > 0;
-  if (mail) ART.draw('fx.glow', ctx, MAILBOX.x, Y(MAILBOX.d) - 106, 46, '255,236,170', 0.35 + 0.1 * Math.sin(TT * 2));
+  // the mailbox's flag (as on the paper mailbox): lying along the box, up when a postcard has come (a corner of the card peeps
+  // out under the lid too), and a soft glow round the top
+  if (mail) ART.draw('fx.glow', ctx, MAILBOX.x, ST3.meta ? mailTop() + 0.25 * BU3(MAILBOX.d) : Y(MAILBOX.d) - 106, 46, '255,236,170', 0.35 + 0.1 * Math.sin(TT * 2));
+  if (hasProp3('mailflag0')) drawProp3(ctx, mail ? 'mailflag1' : 'mailflag0', MAILBOX.x, MAILBOX.d);
   // ground things, back to front
   const items = S.field.map(f => ({ d: f.d, f }));
   for (const t of S.toys) if (P.hold !== t && !(t === 'rope' && TUG.on) && !(t === 'kite' && KITE.on)) items.push({ d: S.toyPos[t].d, toy: t });

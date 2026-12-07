@@ -328,8 +328,26 @@ FLAKE = 0.13
 
 
 # rendered without a shadow on the snow: what floats, flies or is held in his mouth (the ball's shadow is drawn by the game)
+def mail_flag(at, up):
+    """the mailbox's flag (the paper mailbox had one): a little wooden arm with a red felt flag on the box's left side,
+    lying along it, or standing up when a postcard has come (then a corner of the card peeps out under the lid too).
+    at = the foot of the mailbox's post (blender/yard.py mailbox: the box is 0.78 wide, 1.19…1.67 up)"""
+    G = group('mailflag', at); arm = mat('flagArm', wood, '#8a5a3a', '#6e4426', scale=10, axis='Z'); red = mat('flagRed', felt, '#d6474c', sheen=0.8)
+    _rbox('pp_flagMount', arm, (-0.43, -0.18, 1.42), (0.08, 0.06, 0.08), G, bevel=0.012)       # (a little block holds it out from the box, clear of the snow on the lid)
+    P = empty('pp_flagPivot', (-0.5, -0.2, 1.42), G, (math.pi / 2 if not up else 0.0, 0, 0))     # (down: lying along the box, pointing to the front)
+    _rbox('pp_flagArm', arm, (0, 0, 0.24), (0.035, 0.035, 0.5), P, bevel=0.01)
+    F = empty('pp_flagF', (-0.0, 0, 0.42), P, (0, 0, math.radians(-50)))                          # the cloth turned toward us (side on it was a line)
+    _rbox('pp_flag', red, (-0.13, 0, 0), (0.26, 0.02, 0.18), F, bevel=0.014)
+    ball('pp_flagPin', mat('gold', glossy, '#e2b04a', rough=0.25, coat=0.3), (-0.02, 0, 0), 0.025, P)
+    if up:
+        cd = mat('mailCard', felt, '#fbf3e4', sheen=0.3)
+        _rbox('pp_mailCard', cd, (0.08, -0.27, 1.66), (0.24, 0.012, 0.15), G, (0.25, 0.1, 0.12), bevel=0.004)
+        _rbox('pp_mailStamp', mat('mailStamp', felt, '#5b8ed1'), (0.16, -0.285, 1.7), (0.045, 0.004, 0.05), G, (0.25, 0.1, 0.12), bevel=0.0)
+    return G
+
+
 def shadowless(name):
-    return name in ('heart', 'z', 'puff', 'sparkle', 'kite', 'card') or name.startswith(('held_', 'ball', 'flake'))
+    return name in ('heart', 'z', 'puff', 'sparkle', 'kite', 'card') or name.startswith(('held_', 'ball', 'flake', 'mailflag'))
 
 
 # what the renderer makes: name -> (builder, box half-width, height, size) — the box is cropped around the prop at Parker's
@@ -344,6 +362,7 @@ def size_of(name):
     return 1.0
 def _catalog():
     C = {}
+    for k in (0, 1): C[f'mailflag{k}'] = (lambda at, k=k: mail_flag(at, k == 1), 0.6, 2.0)
     for i in range(8): C[f'ball{i}'] = (lambda at, i=i: toy_ball(at, i * math.pi / 4), 0.3, 0.4)
     for i in range(8):        # rolling: the yarn (without its loose end) and the temari, turned like the ball
         C[f'yarn{i}'] = (lambda at, i=i: toy_yarn(at, i * math.pi / 4, tail=False), 0.3, 0.35); C[f'temari{i}'] = (lambda at, i=i: toy_temari(at, i * math.pi / 4), 0.25, 0.4)

@@ -178,8 +178,11 @@ def snowman(at, stage=3, melt=0.0):
         prim('torus', 'pp_smScarf', sc, (0, 0, nz), (1, 1, 0.8), (0.08, 0, 0), G, major_radius=r2 * 0.9, minor_radius=0.05, major_segments=32, minor_segments=10)
         _rbox('pp_smTail', sc, (0.12, -0.2, nz - 0.16 - melt * 0.05), (0.1, 0.04, 0.3), G, (0.15, 0, 0.2 + melt * 0.5), bevel=0.02)
         for i in range(3): ball('pp_smBtn', coal, (0, -r1 * wx * 0.96, r1 * sq * (1.45 - i * 0.38)), 0.026, G)
-    if stage >= 3 and melt < 0.7:
-        for s in (-1, 1): twig_obj(G, (s * (r1 * wx + 0.15), 0, r1 * sq * 1.35), (0, s * (0.5 - melt * 0.6), 0 if s > 0 else math.pi), 0.75)
+    if stage >= 3 and melt < 0.7:              # twig arms stuck into his sides, reaching out and up (drooping as he melts) — the user saw them floating beside him
+        a = 0.45 - melt * 0.8; half = 0.22 * 0.75
+        for s in (-1, 1):
+            inner = Vector((s * 0.22 * wx, -0.02, r1 * sq * 1.3)); d = Vector((s * math.cos(a), 0, math.sin(a)))
+            twig_obj(G, tuple(inner + d * half), (0, -a, 0 if s > 0 else math.pi), 0.75)
     return G
 
 

@@ -31,6 +31,7 @@ function buildStatic(tod) {
 const weatherNow = () => weatherAt(Clock.now());
 function currentTod() { return DEV.get('tod') || timeOfDay(new Date(Clock.now())); }
 // is it his bedtime? (the sky turns to night at 19:00, but he stays up until 22:00)
+function sleepInside() { const h = new Date(Clock.now()).getHours(); return WX.kind === 'rain' || h >= HABITS.inHouseFrom || h < HABITS.bedtime[1]; }     // late at night (or a rainy one): asleep in his house
 function sleepTime() { const h = new Date(Clock.now()).getHours(), [a, b] = HABITS.bedtime; return h >= a || h < b; }
 
 // ---------- dandelions ----------
@@ -129,7 +130,6 @@ const BED = [70, 226];
 function pickNext() {
   const tod = currentTod(), company = TT < (P.awakeUntil || 0), asleep = sleepTime() && !company;
   const w = { ...HABITS.idle[company && sleepTime() ? 'company' : asleep ? 'night' : tod === 'night' ? 'evening' : tod] };
-  if (!asleep) P.doorSleep = null;                                                   // (up, or kept company: the night's quiet time by the door starts again)
   if (!asleep) { for (const t of S.toys) if (HABITS.toys[t]) w[t] = HABITS.toys[t]; w.eat = HABITS.eat; }
   if (P.inRoom) return roomPickNext();                                                // indoors (js/room.js)
   if (P.wet) return shakeOff();
@@ -164,8 +164,7 @@ function pickNext() {
   if (k === 'sniffgift') { const g = S.gifts[Math.floor(Math.random() * S.gifts.length)], side = Math.sign(g.x - P.x) || 1; return goTo(clamp(g.x - 46 * side, YX0, YX1), clamp(g.d, YD0, YD1), () => faceThen(side, () => setMode('sniff', rand([2.5, 4])))); }
   if (k === 'inhouse') return goInHouse(rand(HABITS.duration.inhouse));
   if (k === 'sleep' && P.mode === 'inhouse') return setMode('inhouse', rand(HABITS.duration.sleep));     // already in his house: he sleeps on there
-  if (k === 'sleep' && (WX.kind === 'rain' || (P.doorSleep != null && TT - P.doorSleep >= HABITS.doorSleep))) return goInHouse(rand(HABITS.duration.sleep));   // a rainy night, or a while by the door with nobody about: in he goes
-  if (k === 'sleep' && P.doorSleep == null) P.doorSleep = TT;
+  if (k === 'sleep' && sleepInside()) return goInHouse(rand(HABITS.duration.sleep));     // after 23:00, or a rainy night: in he goes
   if (k === 'sleep') { if (Math.hypot(P.x - BED[0], P.d - BED[1]) > 6) return goTo(BED[0], BED[1], () => faceThen(1, () => setMode('sleep', rand(HABITS.duration.sleep)))); return setMode('sleep', rand(HABITS.duration.sleep)); }
   setMode(k, rand(HABITS.duration[k]));
 }
@@ -299,7 +298,7 @@ function updateParker(dt) {
     const tx = CHASE.x - 52 * P.data.dir, step = HABITS.chaseSpeed * dt;
     P.x += clamp(tx - P.x, -step, step);
     if (WX.look === 'snow' && (P.walked = (P.walked || 0) + step) > HABITS.printEvery) leavePrint();
-    if (P.x < 40 || P.x > 360) P.until = Math.min(P.until, TT);
+    if (P.x < YX0 + 20 || P.x > YX1 - 20) P.until = Math.min(P.until, TT);
   }
   if (P.mode === 'wet' && TT > (P.dripAt || 0)) { P.dripAt = TT + 0.25; const [hx, hy] = parkerCenter(); fx({ type: 'spr', key: 'fx.drop', x: hx + (Math.random() - 0.5) * 50, y: hy + 10, vy: 30, g: 200, life: 0.5, rot: 0 }); }
   if (P.mode === 'snap') snapTick();
@@ -476,7 +475,6 @@ function tapParker() {
     P.wakeTaps = TT - (P.lastTap || -9) < 1.5 ? (P.wakeTaps || 0) + 1 : 1; P.lastTap = TT;
     if (P.wakeTaps >= HABITS.wakeTaps) { P.wakeTaps = 0; P.awakeUntil = TT + HABITS.companyTime; setMode('drowsy', 1.8); const [hx, hy] = parkerCenter(); fx({ type: 'glow', x: hx, y: hy, life: 0.8, r: 70, rgb: '255,240,200' }); return; }
     if (P.mode !== 'stir') setMode('stir', HABITS.stirTime, { back: P.mode, left: Math.max(10, P.until - TT) });
-    if (P.doorSleep != null) P.doorSleep = TT;                      // (you're here: he stays out by the door a while longer)
     return;
   }
   const opts = HABITS.reactions.filter(r => r !== P.lastReact), r = opts[Math.floor(Math.random() * opts.length)];
@@ -818,8 +816,7 @@ function boot() {
   if (firstTime) setTimeout(showWelcome, 400);            // bring progress over from the cut-paper game (js/welcome.js)
   const pose = DEV.get('pose');
   if (pose) { if (pose === 'sleep') { P.x = BED[0]; P.d = BED[1]; P.face = 1; } setMode(pose, 9999); }
-  else if (P.present && sleepTime()) { const d = new Date(Clock.now()), since = ((d.getHours() - HABITS.bedtime[0] + 24) % 24) * 3600 + d.getMinutes() * 60 + d.getSeconds();     // (how long he's been asleep tonight)
-    P.doorSleep = TT - since; if (WX.kind === 'rain' || since >= HABITS.doorSleep) { P.x = DOOR.x; P.d = DOOR.d; P.face = 1; setMode('inhouse', rand(HABITS.duration.sleep)); } else { P.x = BED[0]; P.d = BED[1]; P.face = 1; setMode('sleep', rand(HABITS.duration.sleep)); } }
+  else if (P.present && sleepTime()) { if (sleepInside()) { P.x = DOOR.x; P.d = DOOR.d; P.face = 1; setMode('inhouse', rand(HABITS.duration.sleep)); } else { P.x = BED[0]; P.d = BED[1]; P.face = 1; setMode('sleep', rand(HABITS.duration.sleep)); } }
   let t0 = performance.now(), last = t0, saveAt = 0, todAt = 0, rz = 0;
   addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(layout, 200); });
   addEventListener('visibilitychange', () => { if (document.hidden) writeSave(S); else tickSpawns(); });
@@ -966,7 +963,7 @@ function yarnGo(n) {
 function yarnBatTick() {
   if (P.data.hit || TT - P.t0 < 0.25) return;
   P.data.hit = true; const t = S.toyPos.yarn, sp = rand([110, 160]), a = (Math.random() - 0.5) * 0.8;
-  let dir = P.face; if ((dir > 0 && t.x > 300) || (dir < 0 && t.x < 100)) dir = -dir;      // never straight into the fence
+  let dir = P.face; if ((dir > 0 && t.x > YX1 - 70) || (dir < 0 && t.x < YX0 + 70)) dir = -dir;      // never straight into the fence (the wide 3D yard's)
   YARN.vx = Math.cos(a) * sp * dir; YARN.vd = Math.sin(a) * sp * 0.7; YARN.rewind = 0;
   if (!YARN.trail.length) YARN.trail.push([t.x, t.d]);
   SFX.pat(); fx({ type: 'glow', x: t.x, y: Y(t.d) - 10, life: 0.4, r: 22, rgb: '255,230,220' });
@@ -987,8 +984,8 @@ function updateYarn(dt) {
   if (v > 1) {
     const k = Math.max(0, v - 130 * dt) / v; YARN.vx *= k; YARN.vd *= k;
     t.x += YARN.vx * dt; t.d += YARN.vd * dt; YARN.rot += YARN.vx * dt / 8;
-    if (t.x < 30 || t.x > 370) { YARN.vx *= -0.5; t.x = clamp(t.x, YX0, YX1); }
-    if (t.d < 96 || t.d > 226) { YARN.vd *= -0.5; t.d = clamp(t.d, 96, 226); }
+    if ((t.x < YX0 && YARN.vx < 0) || (t.x > YX1 && YARN.vx > 0)) { YARN.vx *= -0.5; t.x = clamp(t.x, YX0, YX1); }      // off the yard's edge: a soft bounce back
+    if ((t.d < YD0 && YARN.vd < 0) || (t.d > YD1 && YARN.vd > 0)) { YARN.vd *= -0.5; t.d = clamp(t.d, YD0, YD1); }       // (the paper yard's edges used to be here: past them it stuck)
     const last = YARN.trail[YARN.trail.length - 1]; if (!last || Math.hypot(t.x - last[0], t.d - last[1]) > 5) YARN.trail.push([t.x, t.d]);
   } else { YARN.vx = YARN.vd = 0; }
   if (YARN.rewind && TT > YARN.rewind && YARN.trail.length) { YARN.trail.splice(0, Math.max(1, Math.floor(YARN.trail.length * 2 * dt))); }   // the thread winds back up
@@ -1013,7 +1010,7 @@ function temariGo() {
 }
 function temariUpdate(dt) {
   const t = S.toyPos.temari, s = depthScale(P.d);
-  if (!P.data.to || Math.hypot(P.data.to[0] - P.x, P.data.to[1] - P.d) < 10) { const [x, d] = randomSpot(); P.data.to = [clamp(x, 70, 330), d]; }
+  if (!P.data.to || Math.hypot(P.data.to[0] - P.x, P.data.to[1] - P.d) < 10) { const [x, d] = randomSpot(); P.data.to = [clamp(x, YX0 + 60, YX1 - 60), d]; }
   const [tx, td] = P.data.to, dx = tx - P.x, dd = td - P.d, L = Math.hypot(dx, dd), step = Math.min(L, 38 * dt);
   if (Math.abs(dx) > 6 && Math.sign(dx) !== P.face) { P.face = Math.sign(dx); }
   if (L > 0.01) { P.x += dx / L * step; P.d += dd / L * step; }

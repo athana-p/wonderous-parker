@@ -23,7 +23,7 @@ const HABITS = {
     night:   { sleep: 1 },            // from bedtime he goes to his door and sleeps
   },
   bedtime: [22, 5],                    // he sleeps from 22:00 to 05:00 (real time)
-  doorSleep: 180,                      // at night he first sleeps by his door; after this many seconds with nobody bothering him he goes in to sleep in his house (user, 2026-12-07)
+  inHouseFrom: 23,                     // 22:00–23:00 he sleeps by his door; from 23:00 in his house, his face in the doorway (rain: inside all night) (user, 2026-12-07)
   duration: { inhouse: [40, 90], sit: [5, 10], sniff: [2, 4], look: [2.5, 4], lie: [8, 16], nap: [15, 30], sleep: [60, 120], chew: [8, 14], eat: [3, 5], pant: [14, 22] },
   trotSpeed: 62,                       // scene units per second
   blinkEvery: [2.5, 5],                // a blink now and then while his eyes are open

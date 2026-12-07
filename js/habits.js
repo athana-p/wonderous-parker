@@ -15,16 +15,17 @@
 const HABITS = {
   // what he does next when he's free, per time of day
   idle: {
-    morning: { sit: 3, trot: 4, sniff: 2, look: 2, lie: 1, nap: 0.5, sigh: 1, inhouse: 0.25, yawn: 0.4, stretch: 0.3 },
-    day:     { sit: 3, trot: 3, sniff: 2, look: 2, lie: 2, nap: 1, sigh: 1, inhouse: 0.35, yawn: 0.3, stretch: 0.25 },
-    dusk:    { sit: 4, trot: 2, sniff: 1, look: 2, lie: 3, nap: 1, sigh: 1.5, inhouse: 0.4, yawn: 0.6, stretch: 0.25 },
-    evening: { sit: 3, lie: 3, look: 2, sniff: 1, trot: 1, sigh: 2, nap: 1, inhouse: 0.5, yawn: 0.9, stretch: 0.2 },   // 19:00–22:00: night sky, but he's still up
-    company: { sit: 3, lie: 3, sigh: 2, look: 1, yawn: 1 },                   // woken up at night to keep you company: stays close
+    // (calmer since 2026-12-07, the user: he'd seemed restless — more sitting, lying and looking about, a little chat with you)
+    morning: { sit: 3, trot: 3, sniff: 2, look: 2, lie: 1.5, nap: 0.5, sigh: 1, inhouse: 0.25, yawn: 0.4, stretch: 0.3, chat: 1 },
+    day:     { sit: 3.5, trot: 2, sniff: 2, look: 2.5, lie: 3, nap: 1.2, sigh: 1.2, inhouse: 0.35, yawn: 0.3, stretch: 0.25, chat: 1 },
+    dusk:    { sit: 4, trot: 1.5, sniff: 1, look: 2.5, lie: 3.5, nap: 1.2, sigh: 1.5, inhouse: 0.4, yawn: 0.6, stretch: 0.25, chat: 1 },
+    evening: { sit: 3, lie: 3.5, look: 2, sniff: 1, trot: 0.8, sigh: 2, nap: 1.2, inhouse: 0.5, yawn: 0.9, stretch: 0.2, chat: 0.9 },   // 19:00–22:00: night sky, but he's still up
+    company: { sit: 3, lie: 3, sigh: 2, look: 1, yawn: 1, chat: 1.2 },        // woken up at night to keep you company: stays close
     night:   { sleep: 1 },            // from bedtime he goes to his door and sleeps
   },
   bedtime: [22, 5],                    // he sleeps from 22:00 to 05:00 (real time)
   inHouseFrom: 23,                     // 22:00–23:00 he sleeps by his door; from 23:00 in his house, his face in the doorway (rain: inside all night) (user, 2026-12-07)
-  duration: { inhouse: [40, 90], sit: [5, 10], sniff: [2, 4], look: [2.5, 4], lie: [8, 16], nap: [15, 30], sleep: [60, 120], chew: [8, 14], eat: [3, 5], pant: [14, 22] },
+  duration: { inhouse: [40, 90], sit: [8, 16], sniff: [2, 4], look: [3, 6], lie: [14, 28], nap: [15, 30], sleep: [60, 120], chew: [8, 14], eat: [3, 5], pant: [14, 22] },
   trotSpeed: 62,                       // scene units per second
   blinkEvery: [2.5, 5],                // a blink now and then while his eyes are open
   // tapped while awake: one of these (never the same twice in a row)
@@ -34,7 +35,12 @@ const HABITS = {
   sighTime: 2.4,                       // breathe in… (held) …and out
   bellyRub: { hold: 0.55, rubDistance: 40, endTime: 0.5 },   // press this long, or rub this far, to start
   fluffChase: 0.8,                     // chance he runs over to boop the seeds of a puff you gathered
-  // toys he owns join his free-time choices (not at night), plus a snack at his bowl
+  // toys he owns join his free-time choices (not at night), plus a snack at his bowl. All his toys together get toyShare
+  // of a pick whatever he owns (more toys: more to choose from, not more playing); after a game he rests a while.
+  toyShare: { morning: 2.6, day: 2, dusk: 1.4, night: 0.7 },
+  restAfterPlay: [150, 300],           // seconds of taking it easy after a game: toys and trotting much less likely, lying about more
+  chatGap: 150,                        // at least this many seconds between his little chats with you (js/chat.js)
+  chatTilt: 2.4, chatShow: 5,          // his head-tilt as he says it; how long the bubble stays
   toys: { ball: 2.5, duck: 2, bone: 1.5, yarn: 2.2, temari: 2.2, rope: 1.8 },
   eat: 0.8,                            // a snack at his bowl
   ropeShake: 2.4,                      // shaking the rope he won, side to side
@@ -77,7 +83,7 @@ const HABITS = {
   // in his room (house plan stage 6): what he picks when he's free indoors, and how long things last
   //   window: up on his hind legs, paws on the sill, watching the weather · rug: a roll on the rug · bed: a lie-down / nap on his bed or a cushion
   //   catnap: a nap beside the cat in her bed (when she's in) · catsniff: a sniff at her empty bed (when she's out)
-  room: { pick: { walk: 3, sniff: 2.4, sit: 1.6, bed: 1.6, window: 1.5, rug: 1.3, sigh: 0.5, catnap: 1.4, catsniff: 0.5, yawn: 0.5, stretch: 0.3, strut: 0.4 }, sill: [5, 9], roll: 3.6, peekLook: 0.6 },
+  room: { pick: { chat: 0.9, walk: 3, sniff: 2.4, sit: 1.6, bed: 1.6, window: 1.5, rug: 1.3, sigh: 0.5, catnap: 1.4, catsniff: 0.5, yawn: 0.5, stretch: 0.3, strut: 0.4 }, sill: [5, 9], roll: 3.6, peekLook: 0.6 },
   // dress-up step 2: new clothes take some getting used to (he freezes until you play with him, or for about 10 minutes);
   // a yawn now and then (more in the evening, three times as often in the hour before bed, and often right after a nap); a stretch
   // when he gets up from a nap; a little catwalk to show off his clothes — out a few steps, a pose, back again (not often)

@@ -130,7 +130,12 @@ const BED = [70, 226];
 function pickNext() {
   const tod = currentTod(), company = TT < (P.awakeUntil || 0), asleep = sleepTime() && !company;
   const w = { ...HABITS.idle[company && sleepTime() ? 'company' : asleep ? 'night' : tod === 'night' ? 'evening' : tod] };
-  if (!asleep) { for (const t of S.toys) if (HABITS.toys[t]) w[t] = HABITS.toys[t]; w.eat = HABITS.eat; }
+  if (!asleep) {                         // his toys share one slice of his choices, however many he has (user, 2026-12-07: he'd seemed restless)
+    const own = S.toys.filter(t => HABITS.toys[t]), sum = own.reduce((a, t) => a + HABITS.toys[t], 0), share = HABITS.toyShare[tod] || HABITS.toyShare.day;
+    for (const t of own) w[t] = share * HABITS.toys[t] / sum; w.eat = HABITS.eat;
+    if (TT < (P.restUntil || 0)) { for (const t of own) w[t] *= 0.15; w.eat *= 0.3; if (w.trot) w.trot *= 0.4; for (const k of ['lie', 'sit', 'sigh', 'nap']) if (w[k]) w[k] *= 1.6; }   // just played: taking it easy
+  }
+  if (w.chat && !chatReady()) delete w.chat;
   if (P.inRoom) return roomPickNext();                                                // indoors (js/room.js)
   if (P.wet) return shakeOff();
   if (HOUSEFX.on) return faceThen(-1, () => setMode('expect', 2));                    // the new house is going up: he watches
@@ -147,6 +152,8 @@ function pickNext() {
   if (!asleep && canStrut()) w.strut = 0.35;
   if (!asleep && w.yawn && new Date(Clock.now()).getHours() === HABITS.bedtime[0] - 1) w.yawn *= HABITS.yawnBeforeBed;   // the hour before bed: yawning more and more
   const k = P.want && S.toys.includes(P.want) && !asleep ? P.want : pickWeighted(w); P.want = null;
+  if (HABITS.toys[k] || k === 'eat') P.restUntil = TT + rand(HABITS.restAfterPlay);      // a game: then a rest
+  if (k === 'chat') return chatSay() || setMode('sit', rand(HABITS.duration.sit));
   if (k === 'yawn') return setMode('yawn', HABITS.yawnTime);
   if (k === 'stretch') return setMode('stretch', HABITS.stretchTime);
   if (k === 'strut') return strut();

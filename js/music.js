@@ -64,6 +64,57 @@ const FEST_QUOTES = {
   cny: { bar: 6, prog: [0, 0, 0, 4, 4, 4, 0, 4, 0], bars: qBars([[[4, null], [1, 0], [1, 0]], [[2, 0], [2, -3], [1, 2], [1, 2]], [[2, 2], [2, 0], [1, 0], [1, 2]], [[2, 4], [2, 4], [1, 3], [1, 2]],
     [[4, 1], [1, 1], [1, 2]], [[2, 3], [2, 3], [1, 2], [1, 1]], [[2, 2], [2, 0], [1, 0], [1, 2]], [[2, 1], [2, -3], [1, -1], [1, 1]], [[6, 0]]]) },
 };
+// ---------- each season's own song (2026-12-07, the user's wish): written out in full, not made up as it goes ----------
+// About once a week (a "song day": songDay) the season's song is played through once when the game is opened, and later
+// in the day its first part comes back now and then, like an echo. Festivals come first: their days have no song.
+// Spring, autumn and winter are tunes everyone knows (the user's choice; all long out of copyright), their best-known lines
+// as written and the rest in their spirit; summer is our own. Same instruments as the season's theme unless a song says.
+//   spring  Vivaldi, The Four Seasons, Spring (the opening tune), on the music box, written in sixteenths
+//   summer  our own, on the ukulele
+//   autumn  送别 (长亭外，古道边: J. P. Ordway's "Dreaming of Home and Mother", 1851), slow, on the piano
+//   winter  Satie, Gymnopédie No. 1, on the celesta over soft piano chords
+// A song: { bar (steps in a bar), bpm (its own tempo), acc (its own accompaniment), bars, prog, echo (its first part) }
+const sec = (bars, prog) => ({ bars, prog }), rest = (bar, ...prog) => sec(prog.map(() => [[bar, null]]), prog);
+const withBars = (S, at, bars) => sec(S.bars.map((b, i) => at.includes(i) ? bars[at.indexOf(i)] : b), S.prog);
+const up8 = S => sec(S.bars.map(b => b.map(([l, i]) => [l, i == null ? null : i + 7])), S.prog);
+function song(o, secs, echo) {
+  return { ...o, bars: qBars(secs.flatMap(x => x.bars)), prog: secs.flatMap(x => x.prog), echo: { ...o, bars: qBars(echo.bars), prog: echo.prog } };
+}
+// spring (sixteenths; 0 = do): mi mi mi re-do sol, sol-fa | mi mi mi re-do sol, sol-fa | mi fa sol fa mi re
+const VIV1 = [[2, 2], [2, 2], [2, 2], [1, 1], [1, 0], [6, 4], [1, 4], [1, 3]];
+const SPRING_A = sec([VIV1, VIV1, [[2, 2], [2, 3], [2, 4], [2, 3], [2, 2], [4, 1], [2, null]], [[4, 0], [2, 4], [2, 2], [4, 0], [4, null]],
+  VIV1, VIV1, [[2, 2], [2, 3], [2, 4], [2, 3], [2, 2], [4, 1], [2, null]], [[2, 2], [2, 1], [2, 0], [2, -1], [6, 0], [2, null]]], [0, 0, 4, 0, 0, 0, 4, 0]);
+const SPRING_B = sec([[[1, 7], [1, 8], [1, 7], [1, 8], [2, 7], [2, 4], [1, 7], [1, 8], [1, 7], [1, 8], [4, 9]], [[1, 9], [1, 10], [1, 9], [1, 10], [2, 9], [2, 7], [4, 8], [4, null]],
+  [[2, 5], [2, 7], [2, 9], [2, 7], [4, 5], [4, 4]], [[2, 3], [2, 5], [2, 4], [2, 2], [6, 1], [2, null]],
+  [[1, 7], [1, 8], [1, 7], [1, 8], [2, 7], [2, 4], [1, 7], [1, 8], [1, 7], [1, 8], [4, 9]], [[1, 9], [1, 10], [1, 9], [1, 10], [2, 9], [2, 7], [4, 8], [4, null]],
+  [[2, 5], [2, 7], [2, 9], [2, 7], [4, 5], [4, 4]], [[2, 3], [2, 2], [2, 1], [2, 2], [6, 1], [2, null]]], [0, 4, 5, 4, 0, 4, 5, 4]);
+// autumn (eighths): 5 35 1̇ - | 6 1̇ 5 - | 5 12 3 21 | 2 - - - | 5 35 1̇. 7 | 6 1̇ 5 - | 5 23 4. 7̣ | 1 - - - || 6 1̇ 1̇ - | 7 67 1̇ - | 67 1̇6 65 31 | 2 - - - | (5 35 ...)
+const SB2 = [[[2, 4], [1, 2], [1, 4], [3, 7], [1, 6]], [[2, 5], [2, 7], [4, 4]], [[2, 4], [1, 1], [1, 2], [3, 3], [1, -1]], [[8, 0]]];
+const AUTUMN_A = sec([[[2, 4], [1, 2], [1, 4], [4, 7]], [[2, 5], [2, 7], [4, 4]], [[2, 4], [1, 0], [1, 1], [2, 2], [1, 1], [1, 0]], [[8, 1]], ...SB2], [0, 3, 0, 4, 0, 3, 4, 0]);
+const AUTUMN_B = sec([[[2, 5], [2, 7], [4, 7]], [[2, 6], [1, 5], [1, 6], [4, 7]], [[1, 5], [1, 6], [1, 7], [1, 5], [1, 5], [1, 4], [1, 2], [1, 0]], [[8, 1]], ...SB2], [3, 0, 5, 4, 0, 3, 4, 0]);
+// winter (3/4 in eighths, 0 = do): - mi sol | fa mi ti | la ti do | sol (long) | mi, low and long ...
+const GYM = [[[2, null], [2, 2], [2, 4]], [[2, 3], [2, 2], [2, -1]], [[2, -2], [2, -1], [2, 0]], [[6, -3]]];
+const WINTER_A = sec([...GYM, [[6, -5]], [[6, null]], [[6, null]], [[6, null]]], [3, 0, 3, 0, 3, 0, 3, 0]);
+const WINTER_A2 = sec([...GYM, [[6, -1]], [[6, 2]], [[6, 1]], [[6, null]]], [3, 0, 3, 0, 3, 0, 3, 0]);
+const WINTER_B = sec([[[2, null], [2, 1], [2, 2]], [[2, 3], [2, 4], [2, 5]], [[6, 4]], [[2, null], [2, 3], [2, 2]], [[2, 1], [2, 0], [2, -1]], [[6, -2]], [[6, -3]], [[6, null]]], [1, 5, 3, 1, 4, 1, 4, 4]);
+const SUMMER_A = sec([[[1, null], [1, 4], [2, 4], [1, 5], [3, 4]], [[2, 5], [2, 7], [4, 5]], [[1, null], [1, 4], [2, 4], [1, 2], [3, 0]], [[2, 1], [2, 2], [4, 1]],
+  [[1, null], [1, 4], [2, 4], [1, 5], [3, 7]], [[2, 9], [2, 7], [4, 5]], [[2, 5], [2, 4], [2, 2], [2, 1]], [[6, 0], [2, null]]], [0, 3, 0, 4, 0, 5, 1, 0]);
+const SUMMER_A2 = withBars(SUMMER_A, [7], [[[2, 2], [2, 4], [4, 7]]]);
+const SUMMER_B = sec([[[3, 3], [3, 5], [2, 7]], [[3, 7], [3, 4], [2, 2]], [[3, 3], [3, 5], [2, 8]], [[4, 6], [4, 4]], [[3, 5], [3, 7], [2, 9]], [[3, 9], [3, 6], [2, 4]], [[2, 5], [2, 3], [2, 5], [2, 7]], [[6, 8], [2, null]]], [3, 0, 1, 4, 5, 2, 3, 4]);
+const SEASON_SONGS = {
+  spring: song({ bar: 16, bpm: 200 }, [SPRING_A, SPRING_B, SPRING_A, rest(16, 3, 4), SPRING_B, SPRING_A, sec([[[4, 4], [4, 2], [8, 0]]], [0])], SPRING_A),
+  summer: song({ bar: 8 }, [SUMMER_A, SUMMER_A2, SUMMER_B, SUMMER_A2, rest(8, 3, 4), SUMMER_B, SUMMER_A2, sec([[[2, 5], [2, 4], [2, 2], [2, 4]], [[8, 7]]], [0, 0])], SUMMER_A),
+  autumn: song({ bar: 8, bpm: 64 }, [AUTUMN_A, AUTUMN_B, rest(8, 5, 4), up8(AUTUMN_A), AUTUMN_B, sec([[[4, 4], [4, 2]], [[8, 0]]], [3, 0])], AUTUMN_A),
+  winter: song({ bar: 6, bpm: 66, acc: 'gymno' }, [rest(6, 3, 0, 3, 0), WINTER_A, WINTER_A2, WINTER_B, WINTER_A, sec([...GYM, [[6, -7]], [[6, null]]], [3, 0, 3, 0, 0, 0])], WINTER_A),
+};
+// a song day: one day in each 7-day block, never two days running (days 1..5 of the block, picked by a hash of the block)
+function songDay(t) {
+  if (typeof Clock === 'undefined') return false;
+  const d = new Date(t || Clock.now()), n = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5;      // (the local date, counted in days)
+  const w = Math.floor(n / 7); let h = (w * 2654435761) >>> 0; h = (h ^ (h >>> 15)) >>> 0; h = Math.imul(h, 2246822519) >>> 0; h = (h ^ (h >>> 13)) >>> 0;
+  return n - w * 7 === 1 + (h % 5);
+}
+
 // which festival piece today, if any (js/fest3d.js festToday): a birthday on the day itself wins over the Spring Festival
 function festMusic(t) {
   if (typeof festToday !== 'function' || typeof Clock === 'undefined') return null;

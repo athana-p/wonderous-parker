@@ -244,34 +244,41 @@ const SFX = {
     const A = this.amb, th = A.th, m = A.m, s = A.step, night = m.night;
     if (s === 0) {      // a new phrase: a question, its answer, sometimes a breath of just the chords — or, at a festival now and then, the tune everyone knows
       A.bl = th.bar || 8; A.len = A.bl * 4;
-      const Q = th.quote && A.plan === 'new' && t >= A.quoteAt && FEST_QUOTES[th.quote];
-      if (Q) { A.ph = { bars: Q.bars, quote: true }; A.prog = Q.prog; A.bl = Q.bar; A.len = Q.bar * Q.bars.length; A.quoteAt = t + 240 + Math.random() * 240; A.plan = Math.random() < 0.5 ? 'rest' : 'new'; }
+      const SG = SEASON_SONGS[A.season], Q = A.songDue ? SG : A.plan !== 'new' || t < A.quoteAt ? null : th.quote ? FEST_QUOTES[th.quote] : A.songDay && SG ? SG.echo : null;
+      if (A.songDue) { A.songDue = false; this.songHeard = typeof dateKey === 'function' ? dateKey(Clock.now()) : ''; }
+      A.acc = null; A.phBpm = null;
+      if (Q) { A.ph = { bars: Q.bars, quote: true }; A.prog = Q.prog; A.bl = Q.bar; A.len = Q.bar * Q.bars.length; A.acc = Q.acc || null; A.phBpm = Q.bpm || null; A.quoteAt = t + 240 + Math.random() * 240; A.plan = Math.random() < 0.5 ? 'rest' : 'new'; }
       else if (A.plan === 'new') { A.prog = pick(th.progs); A.q = makePhrase(th, A.prog); A.ph = A.q; A.plan = 'answer'; }
       else if (A.plan === 'answer') { A.ph = makePhrase(th, A.prog, A.q); A.plan = Math.random() < th.breath ? 'rest' : 'new'; }
       else { A.ph = null; A.prog = pick(th.progs); A.plan = 'new'; }
     }
-    const bl = A.bl, bar = Math.floor(s / bl), b = s % bl, P = A.perc;
+    const bl = A.bl, bar = Math.floor(s / bl), b = s % bl, acc = A.acc || th.acc, u = bl % 8 === 0 ? bl / 8 : 1, on = b % u === 0, bb = b / u;   // (bb: the eighth, in a bar written in sixteenths)
+    sd = this.musicSd();
     const d2 = A.prog[bar], tt = t + (b % 2 ? (th.swing || 0) * sd : 0), keep = p => Math.random() < p;
     const barDur = sd * bl, po = (th.root >= 63 ? -1 : 0) - (night ? 1 : 0), chordM = (k, oct) => idxMidi(th, d2 + k, oct);
     // accompaniment
     if (b === 0) for (const k of [0, 2, 4]) this.tone(midiF(chordM(k, po)), t, { type: th.padWave, a: barDur * 0.35, d: barDur * 1.3, v: th.padV, out: A.padLp });
-    if (th.acc === 'boxBass') { if (b === 0) this.voice(midiF(chordM(0, po - 1)), tt, 'box', 0.045, A.inp); else if (b === 4 && keep(m.acc)) this.voice(midiF(chordM(4, po)), tt, 'box', 0.03, A.inp); }
-    if (th.acc === 'strum' && [0, 3, 4, 6].includes(b) && (b === 0 || keep(m.acc))) {
-      const up = b === 3 || b === 6, ks = up ? [7, 4, 2] : [0, 2, 4, 7];
+    if (acc === 'boxBass' && on) { if (bb === 0) this.voice(midiF(chordM(0, po - 1)), tt, 'box', 0.045, A.inp); else if (bb === 4 && keep(m.acc)) this.voice(midiF(chordM(4, po)), tt, 'box', 0.03, A.inp); }
+    if (acc === 'strum' && on && [0, 3, 4, 6].includes(bb) && (b === 0 || keep(m.acc))) {
+      const up = bb === 3 || bb === 6, ks = up ? [7, 4, 2] : [0, 2, 4, 7];
       if (b === 0) this.voice(midiF(chordM(0, po - 1)), tt, 'pluck', 0.05, A.inp, { dk: 1.4 });
       ks.forEach((k, j) => this.voice(midiF(chordM(k, po + 1)), tt + j * 0.018, 'pluck', up ? 0.016 : 0.024, A.inp));
     }
-    if (th.acc === 'arp' && b % 2 === 0 && (b === 0 || keep(m.acc))) { const k = [0, 4, 7, 9][b / 2]; this.voice(midiF(chordM(k, po)), tt, 'piano', b ? 0.028 : 0.04, A.inp); }
-    if (th.acc === 'still' && b === 0) this.voice(midiF(chordM(0, po - 1)), tt, 'celesta', 0.035, A.inp, { dk: 1.5 });
-    if (th.acc === 'waltz') {                 // oom-pah-pah on a ukulele
+    if (acc === 'arp' && on && bb % 2 === 0 && bb < 8 && (b === 0 || keep(m.acc))) { const k = [0, 4, 7, 9][bb / 2]; this.voice(midiF(chordM(k, po)), tt, 'piano', b ? 0.028 : 0.04, A.inp); }
+    if (acc === 'still' && b === 0) this.voice(midiF(chordM(0, po - 1)), tt, 'celesta', 0.035, A.inp, { dk: 1.5 });
+    if (acc === 'gymno') {                  // Satie's way: a low note on the first beat, a soft chord (with its 7th) on the second
+      if (b === 0) this.voice(midiF(chordM(0, po - 1)), tt, 'piano', 0.04, A.inp, { dk: 1.6 });
+      else if (b === 2) [2, 4, 6].forEach(k => this.voice(midiF(chordM(k, po)), tt, 'piano', 0.014, A.inp, { dk: 1.4 }));
+    }
+    if (acc === 'waltz') {                 // oom-pah-pah on a ukulele
       if (b === 0) this.voice(midiF(chordM(0, po - 1)), tt, 'uke', 0.05, A.inp, { dk: 1.3 });
       else if ((b === 2 || b === 4 || (bl === 8 && b === 6)) && keep(m.acc)) [0, 2, 4].forEach((k, j) => this.voice(midiF(chordM(k, po)), tt + j * 0.014, 'uke', 0.017, A.inp));
     }
-    if (th.acc === 'trot') {                  // a trotting bass and short chords on the off beats (the sleigh)
+    if (acc === 'trot') {                  // a trotting bass and short chords on the off beats (the sleigh)
       if (b === 0 || (b === bl / 2 && keep(m.acc))) this.voice(midiF(chordM(b ? 4 : 0, po - 1)), tt, 'pluck', 0.05, A.inp, { dk: 0.9 });
       else if (b % 2 === 0 && b && keep(m.acc)) [0, 2, 4].forEach(k => this.voice(midiF(chordM(k, po)), tt, 'piano', 0.016, A.inp, { dk: 0.25 }));
     }
-    if (th.acc === 'gong') {                  // a rolled guzheng chord at the top of the bar, a low note halfway
+    if (acc === 'gong') {                  // a rolled guzheng chord at the top of the bar, a low note halfway
       if (b === 0) [0, 2, 4, 7].forEach((k, j) => this.voice(midiF(chordM(k, po)), tt + j * 0.05, 'zheng', 0.028 - j * 0.003, A.inp));
       else if (b === (bl === 6 ? 3 : 4) && keep(m.acc)) this.voice(midiF(chordM(0, po - 1)), tt, 'zheng', 0.035, A.inp, { dk: 1.2 });
     }
@@ -285,7 +292,9 @@ const SFX = {
     if (m.sparkle && keep(0.06)) this.voice(midiF(idxMidi(th, pick([0, 2, 4, 7]) + d2, th.melOct + 1)), tt, 'bell', 0.018, A.inp);
     if (th === MUSIC_THEMES.winter && !night && b === 0 && keep(0.06)) for (let j = 0; j < 4; j++) this.tone(2637 + Math.random() * 600, t + j * 0.07, { a: 0.003, d: 0.2, v: 0.008, out: A.inp });
     A.step = s + 1 >= A.len ? 0 : s + 1;
+    return sd;
   },
+  musicSd() { const A = this.amb; return 60 / ((A.phBpm || A.th.bpm) * A.m.tempo) / 2; },     // one step (an eighth; a sixteenth in a song written in them)
   // ---- the festivals' percussion (white noise and short tones, into the music's percussion bus) ----
   white() { if (!this.whiteBuf) { const n = this.ctx.sampleRate, b = this.ctx.createBuffer(1, n, this.ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; this.whiteBuf = b; } return this.whiteBuf; },
   hit(t, { f = 1000, q = 1, type = 'bandpass', d = 0.1, v = 0.05, a = 0.002 } = {}) {
@@ -317,11 +326,13 @@ const SFX = {
     this.musicMood();
     if (A.hold && now >= A.hold) {      // (re)start the piece for this season
       A.hold = 0; A.th = MUSIC_THEMES[A.season]; A.step = 0; A.plan = 'new'; A.stepT = now + 0.15; A.quoteAt = now + 18;     // (a festival's known tune comes in after a phrase or two)
+      const sday = SEASON_SONGS[A.season] && (this.songForce || songDay()), dk = typeof dateKey === 'function' ? dateKey(Clock.now()) : '';
+      A.songDay = !!sday; A.songDue = !!sday && this.songHeard !== dk; if (sday) A.quoteAt = now + 300;     // a song day: the season's song first (once a day), its first part now and then later
       A.mus.gain.cancelScheduledValues(now); A.mus.gain.setValueAtTime(Math.max(0.0001, A.mus.gain.value), now); A.mus.gain.setTargetAtTime(MUSIC_VOL * A.m.vol, now, 1.2);
     }
     if (A.th && !A.hold) {
       if (this.muted || A.stepT < now - 0.25) { A.stepT = now + 0.1; A.step -= A.step % A.bl; }      // muted, or the tab slept: don't pile up notes
-      else { const sd = 60 / (A.th.bpm * A.m.tempo) / 2; while (A.stepT < now + 1.3) { this.musicStep(A.stepT, sd); A.stepT += sd; } }
+      else while (A.stepT < now + 1.3) A.stepT += this.musicStep(A.stepT, this.musicSd());
     }
     if (A.cicLv && now > A.cicNext && !this.muted) {     // cicadas swell up and die away
       A.cic.gain.setTargetAtTime(A.cicLv * (0.6 + Math.random() * 0.4), now, 0.9); A.cic.gain.setTargetAtTime(0, now + 3 + Math.random() * 3, 1.3);

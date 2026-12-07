@@ -561,7 +561,11 @@ function buildDebug(force) {
   const hm = el('div', 'dbg-row'); hm.append(el('b', '', T('dbg.homes')));
   for (const k of PALS.order) { const b = el('button', 'dbg-b', T('vis.' + k) + ' ' + T('dbg.moveIn')); b.onclick = () => { if (houseLevel() < 3) { finishHouseBuild(); S.house = 3; S.houseSeen = 3; applyHouse(3); LAY = null; buildStatic(TOD); } palSetLevel(k, 3); delete S.homes[k]; VIS.on = false; MOVEIN.on = false; if (moveInCan()) startMoveIn(k); else { Object.assign(MOVEIN, { on: true, k, x: moveInSpot()[0], d: moveInSpot()[1], phase: 'wait', done: false }); moveInDone(); } }; hm.append(b); }
   const hr0 = el('button', 'dbg-b', T('dbg.homesReset')); hr0.onclick = () => { S.homes = {}; for (const id of ['sqnest', 'catbed']) { S.furn[id] = 0; if (S.decor) { S.decor.items = S.decor.items.filter(r => r.id !== id); delete S.decor.seen[id]; } } writeSave(S); if (UI.panel) renderPanel(); }; hm.append(hr0);
-  d.append(el('div', 'dbg-title', T('dbg.title')), row, acts, dates, fests, wxr, vr, pr, hm, hr, rr, el('div', 'dbg-status'));
+  // the title folds the panel away to a little tab (and back), remembered on this device
+  const MIN_KEY = DBG_KEY + '-min', title = el('button', 'dbg-title'), fold = min => { d.classList.toggle('min', min); title.textContent = T('dbg.title') + (min ? ' ▸' : ' ▾'); try { localStorage.setItem(MIN_KEY, min ? '1' : '0'); } catch (e) { } };
+  title.onclick = () => fold(!d.classList.contains('min'));
+  d.append(title, row, acts, dates, fests, wxr, vr, pr, hm, hr, rr, el('div', 'dbg-status'));
+  let wasMin = false; try { wasMin = localStorage.getItem(MIN_KEY) === '1'; } catch (e) { } fold(wasMin);
   d.insertBefore(nr, d.querySelector('.dbg-status'));
   window.debugRefresh = () => {
     d.querySelectorAll('[data-sp]').forEach(b => b.classList.toggle('on', +b.dataset.sp === Clock.speed));

@@ -129,6 +129,7 @@ const BED = [70, 226];
 function pickNext() {
   const tod = currentTod(), company = TT < (P.awakeUntil || 0), asleep = sleepTime() && !company;
   const w = { ...HABITS.idle[company && sleepTime() ? 'company' : asleep ? 'night' : tod === 'night' ? 'evening' : tod] };
+  if (!asleep) P.doorSleep = null;                                                   // (up, or kept company: the night's quiet time by the door starts again)
   if (!asleep) { for (const t of S.toys) if (HABITS.toys[t]) w[t] = HABITS.toys[t]; w.eat = HABITS.eat; }
   if (P.inRoom) return roomPickNext();                                                // indoors (js/room.js)
   if (P.wet) return shakeOff();
@@ -162,7 +163,9 @@ function pickNext() {
   if (k === 'sniffsnowman') { const m = S.snowman, side = Math.sign(m.x - P.x) || 1; return goTo(clamp(m.x - 62 * side, YX0, YX1), clamp(m.d - 2, YD0, YD1), () => faceThen(side, () => setMode('sniff', rand([2.5, 4])))); }
   if (k === 'sniffgift') { const g = S.gifts[Math.floor(Math.random() * S.gifts.length)], side = Math.sign(g.x - P.x) || 1; return goTo(clamp(g.x - 46 * side, YX0, YX1), clamp(g.d, YD0, YD1), () => faceThen(side, () => setMode('sniff', rand([2.5, 4])))); }
   if (k === 'inhouse') return goInHouse(rand(HABITS.duration.inhouse));
-  if (k === 'sleep' && WX.kind === 'rain') return goInHouse(rand(HABITS.duration.sleep));     // a rainy night: he sleeps inside
+  if (k === 'sleep' && P.mode === 'inhouse') return setMode('inhouse', rand(HABITS.duration.sleep));     // already in his house: he sleeps on there
+  if (k === 'sleep' && (WX.kind === 'rain' || (P.doorSleep != null && TT - P.doorSleep >= HABITS.doorSleep))) return goInHouse(rand(HABITS.duration.sleep));   // a rainy night, or a while by the door with nobody about: in he goes
+  if (k === 'sleep' && P.doorSleep == null) P.doorSleep = TT;
   if (k === 'sleep') { if (Math.hypot(P.x - BED[0], P.d - BED[1]) > 6) return goTo(BED[0], BED[1], () => faceThen(1, () => setMode('sleep', rand(HABITS.duration.sleep)))); return setMode('sleep', rand(HABITS.duration.sleep)); }
   setMode(k, rand(HABITS.duration[k]));
 }
@@ -327,6 +330,7 @@ function updateParker(dt) {
   else if (P.mode === 'twigput') twigPut();
   else if (P.mode === 'temari') setMode('wag', HABITS.reactionTime.wag);
   else if (P.mode === 'goin') { P.x = DOOR.x; P.d = DOOR.d; P.face = 1; setMode('inhouse', P.data.dur); }
+  else if (P.mode === 'goout') { if (P.data.gone) return leaveRoom(); setMode('goout', 30, { gone: true }); leaveRoom(); }     // out of the room's door: now we follow him out (js/room.js)
   else if (P.mode === 'pickup') fetchReturn();
   else if (P.mode === 'present') fetchDrop();
   else if (P.mode === 'pant') { setMode('wag', HABITS.reactionTime.wag); SFX.pop(); }       // rested: ready to play again
@@ -472,6 +476,7 @@ function tapParker() {
     P.wakeTaps = TT - (P.lastTap || -9) < 1.5 ? (P.wakeTaps || 0) + 1 : 1; P.lastTap = TT;
     if (P.wakeTaps >= HABITS.wakeTaps) { P.wakeTaps = 0; P.awakeUntil = TT + HABITS.companyTime; setMode('drowsy', 1.8); const [hx, hy] = parkerCenter(); fx({ type: 'glow', x: hx, y: hy, life: 0.8, r: 70, rgb: '255,240,200' }); return; }
     if (P.mode !== 'stir') setMode('stir', HABITS.stirTime, { back: P.mode, left: Math.max(10, P.until - TT) });
+    if (P.doorSleep != null) P.doorSleep = TT;                      // (you're here: he stays out by the door a while longer)
     return;
   }
   const opts = HABITS.reactions.filter(r => r !== P.lastReact), r = opts[Math.floor(Math.random() * opts.length)];
@@ -491,7 +496,7 @@ function parkerDrawing() {
     case 'chase': case 'fetch': case 'bubblego': case 'yarnchase': case 'sqchase': key = `parker.trot|${f % 6}`; break;
     case 'headbird': key = `parker.sit|${Math.floor((TT - P.t0) / 2.6) % 3 === 1 ? 'content' : open}|${f % 8 < 4 ? 0.12 : -0.06}|0`; break;   // very still, a sparrow on his head
     case 'catsun': { const b = [0, 1.2, 2.4, 1.2][Math.floor(TT / 0.9) % 4]; key = `parker.lie|sleepy|${b}`; break; }
-    case 'goin': key = `parker.trot|${f % 6}`; break;
+    case 'goin': case 'goout': key = `parker.trot|${f % 6}`; break;
     case 'inhouse': key = `parker.door|${TT < (P.data.peekUntil || 0) ? (TT - P.data.peekUntil > -0.25 ? 'blink' : 'calm') : 'sleepy'}|${[0, 0.8, 1.6, 0.8][Math.floor(TT / 0.75) % 4]}`; sx = 1; break;
     case 'kitechase': { const h = P.data.hopT0 != null ? clamp((TT - P.data.hopT0) / 0.6) : 1; if (h < 1) { lift = 28 * Math.sin(Math.PI * h); key = 'parker.sit|happy|0|-0.36'; } else key = P.data.run ? `parker.trot|${f % 6}` : `parker.sit|happy|${f % 4 < 2 ? 0.22 : -0.16}|-0.3`; break; }
     case 'twigput': key = (TT - P.t0) < 0.5 ? 'parker.sit|happy|0|0.1|0|twig' : 'parker.sit|happy|0.2|0.05'; break;
@@ -698,9 +703,9 @@ function drawScene() {
 }
 
 // ---------- input ----------
-function toScene(e) { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * SCENE_W + CAM3.x, (e.clientY - r.top) / r.height * V.H]; }     // + the pan of the 3D view
+function toScene(e) { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * SCENE_W + (ROOMV.on ? 0 : CAM3.x), (e.clientY - r.top) / r.height * V.H]; }     // + the pan of the yard's 3D view (indoors the room pans itself: ROOMV.cam)
 let press = null;          // a press on Parker: short = tap, held or rubbed = belly rub
-function onParker(x, y) { const [px, py] = parkerCenter(), s = depthScale(P.d); return ((x - px) / (70 * s)) ** 2 + ((y - py) / (62 * s)) ** 2 < 1; }
+function onParker(x, y) { const [px, py] = parkerCenter(), s = P.inRoom ? roomParkerScreen()[2] * 0.85 : depthScale(P.d); return ((x - px) / (70 * s)) ** 2 + ((y - py) / (62 * s)) ** 2 < 1; }
 cv.addEventListener('pointerdown', e => {
   const [x, y] = toScene(e);
   if (ROOMV.trans) return;
@@ -813,7 +818,8 @@ function boot() {
   if (firstTime) setTimeout(showWelcome, 400);            // bring progress over from the cut-paper game (js/welcome.js)
   const pose = DEV.get('pose');
   if (pose) { if (pose === 'sleep') { P.x = BED[0]; P.d = BED[1]; P.face = 1; } setMode(pose, 9999); }
-  else if (P.present && sleepTime()) { if (WX.kind === 'rain') { P.x = DOOR.x; P.d = DOOR.d; P.face = 1; setMode('inhouse', rand(HABITS.duration.sleep)); } else { P.x = BED[0]; P.d = BED[1]; P.face = 1; setMode('sleep', rand(HABITS.duration.sleep)); } }
+  else if (P.present && sleepTime()) { const d = new Date(Clock.now()), since = ((d.getHours() - HABITS.bedtime[0] + 24) % 24) * 3600 + d.getMinutes() * 60 + d.getSeconds();     // (how long he's been asleep tonight)
+    P.doorSleep = TT - since; if (WX.kind === 'rain' || since >= HABITS.doorSleep) { P.x = DOOR.x; P.d = DOOR.d; P.face = 1; setMode('inhouse', rand(HABITS.duration.sleep)); } else { P.x = BED[0]; P.d = BED[1]; P.face = 1; setMode('sleep', rand(HABITS.duration.sleep)); } }
   let t0 = performance.now(), last = t0, saveAt = 0, todAt = 0, rz = 0;
   addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(layout, 200); });
   addEventListener('visibilitychange', () => { if (document.hidden) writeSave(S); else tickSpawns(); });

@@ -219,7 +219,7 @@ function track3(dt) {
   const k = 1 - Math.exp(-10 * dt);
   MOVE3.vx += ((P.x - MOVE3.x) / dt - MOVE3.vx) * k; MOVE3.vd += ((P.d - MOVE3.d) / dt - MOVE3.vd) * k; MOVE3.x = P.x; MOVE3.d = P.d;
 }
-function walkDir3() { const ax = Math.abs(MOVE3.vx), ad = Math.abs(MOVE3.vd) * 1.8; return ad > ax && ad > 8 ? (MOVE3.vd < 0 ? 'walkf' : 'walkb') : 'walk'; }
+function walkDir3() { const ax = Math.abs(MOVE3.vx), ad = Math.abs(MOVE3.vd) * 1.8, vd = P.inRoom ? -MOVE3.vd : MOVE3.vd; return ad > ax && ad > 8 ? (vd < 0 ? 'walkf' : 'walkb') : 'walk'; }     // (indoors a smaller d is further back: the other way round)
 function parkerFrame3(dr) {
   const parts = dr.key.split('|'), base = parts[0].replace('parker.', ''), expr = parts[1] || '', m = P.mode;
   const flip = (dr.sx || P.face) < 0, alt = (n, rate) => Math.floor(TT * rate) % n;

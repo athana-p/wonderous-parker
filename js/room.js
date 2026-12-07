@@ -216,6 +216,15 @@ function roomTick() {
   if (sleepy || (sleepTime() && TT >= (P.awakeUntil || 0))) return roomBed('sleep');
   setMode('trot', null, { x: R.door.x + 80, d: ROOM_D, then: () => { SFX.pop(); setMode('wag', HABITS.reactionTime.wag); } });
 }
+// tapping the door (user, 2026-12-07): if he's up and about indoors he trots to the door, it opens, out he goes — then
+// we follow him out and he's just coming out of his front door in the yard. Asleep, or away: we just go out.
+function roomExit() {
+  if (!ROOMV.on || ROOMV.trans || ROOMV.exiting || DECO.on) return;
+  const up = P.present && P.inRoom && !P.pack && !P.carrying && !/^(sleep|nap|stir|drowsy|packup|departLook|arrive|gift|sealed)$/.test(P.mode);
+  if (!up) return leaveRoom();
+  const R = roomR(); ROOMV.exiting = true; press = null; P.onBed = false; P.dOff = 0; if (P.hold) dropHeld();
+  SFX.pop(); roomGo(R.door.x, 0, () => { ROOMV.doorOpenUntil = TT + 2; setMode('trot', null, { x: R.door.x, d: rowD(0) - 16, speed: 34, then: () => setMode('goout', 0.45) }); });     // to the back row, then in through the open door
+}
 function leaveRoom() {
   if (!ROOMV.on || ROOMV.trans) return;
   SFX.door(false);
@@ -223,6 +232,7 @@ function leaveRoom() {
 }
 function leaveRoomNow() {
   if (!ROOMV.on) return;
+  ROOMV.exiting = false;
   if (DECO.on) endDecor();
   ROOMV.on = false; ROOMV.followAt = null; ROOMV.drag = null; FX.length = 0; showBars();
   if (S.shelf.some(s => s.isNew)) { S.shelf.forEach(s => s.isNew = false); writeSave(S); }
@@ -381,7 +391,7 @@ function drawRoom() {
   drawDecorScene(g, R, () => {
     const dr = parkerDrawing(), [sx, sy, k] = roomParkerScreen(), x = sx + cam;
     ART.draw('live.shadow.parker', ctx, x, sy + 1, (isLying() ? 70 : 52) * k * Math.max(0.6, Math.abs(dr.sx)), 6 * k, 1 / (1 + dr.lift / 34));
-    drawSprite(sprite(dr.key), x, sy - dr.lift, { sx: dr.sx, scale: k });
+    drawSprite(sprite(dr.key), x, sy - dr.lift, { sx: dr.sx, scale: k * goOut3(), alpha: 1 - goOutU() });
   });
   if (WX.kind === 'sunny' && /morning|day/.test(currentTod())) ART.draw('live.sunPatch', ctx, R.windows, g, new Date(Clock.now()).getHours());   // the sun through the windows
   if (noteOnBed()) { const a = decorAnchor(decorBed(), g); drawNoteAt(ctx, a[0] + 28, a[1] - 14, a[2]); }      // a note waiting on his bed
@@ -404,7 +414,7 @@ function roomDown(e, x, y) {
 }
 function roomTap(x, y) {
   const R = roomR(), g = roomGeom(), rx = x + ROOMV.cam;
-  if (Math.abs(rx - R.door.x) < R.door.w / 2 + 4 && y > g.F0 - R.door.h && y < g.F0 + 6) return leaveRoom();       // the door: back out to the yard
+  if (Math.abs(rx - R.door.x) < R.door.w / 2 + 4 && y > g.F0 - R.door.h && y < g.F0 + 6) return roomExit();        // the door: back out to the yard (he goes first, if he's up)
   if (noteOnBed()) { const b = decorBed(), a = decorAnchor(b, g); if (Math.hypot(rx - a[0] - 28, y - (a[1] - 22)) < 28) return openNote(); }   // his note, on his bed
   const r = decorHit(rx, y, g); if (!r) return;
   if (homeTapRoom(r)) return;                                                                                       // the cat's bed, the squirrel's stump

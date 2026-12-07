@@ -89,6 +89,9 @@ function frameCard3(r, a, s) {
   try { ctx.drawImage(ART.card(id, 'front', 0.25, yr ? +yr : undefined, fr || undefined), a[0] + x * s, a[1] + y * s, w * s, h * s); } catch (e) { }
 }
 // Parker indoors: his yard frames, sized for the floor row he's in (the room's camera sees him from nearly the same height)
+// going out through the room's door (js/room.js roomExit): how far through (0..1), and his size as he goes
+function goOutU() { return P.mode !== 'goout' ? 0 : P.data.gone ? 1 : clamp((TT - P.t0) / 0.55); }
+function goOut3() { return 1 - 0.12 * goOutU(); }
 function room3ParkerAt(sx, sy, k) {
   const m = ST3.meta.room, s = k / ROOM_K * m.K_MID / (ST3.meta.cam.f / SPOT_D3 / PX3), tod = ST3.tod || TOD;
   // at night his frames are moonlit (bluish, faded, hardly a shadow): indoors under the lamps he wears the warm evening ones
@@ -109,7 +112,7 @@ function drawRoom3() {
   drawDecorScene(g, R, () => {
     const dr = parkerDrawing(), [sx, sy, k] = roomParkerScreen(), x = sx + cam;
     if ((ST3.tod || TOD) === 'night') ART.draw('live.shadow.parker', ctx, x, sy + 1, (isLying() ? 64 : 46) * k, 6 * k, 0.55 / (1 + dr.lift / 34));   // (under the lamps: a soft shadow right under him)
-    if (!drawParker3(ctx, dr, 1, 1, [P.pack && 'pack'].filter(Boolean), room3ParkerAt(x, sy, k))) drawSprite(sprite(dr.key), x, sy - dr.lift, { sx: dr.sx, scale: k });
+    if (!drawParker3(ctx, dr, 1 - goOutU(), goOut3(), [P.pack && 'pack'].filter(Boolean), room3ParkerAt(x, sy, k))) drawSprite(sprite(dr.key), x, sy - dr.lift, { sx: dr.sx, scale: k * goOut3(), alpha: 1 - goOutU() });     // (going out of the door: fading into it)
   });
   if (noteOnBed()) { const a = decorAnchor(decorBed(), g); drawNoteAt(ctx, a[0] + 28, a[1] - 14, a[2]); }      // a note waiting on his bed
   const L = LAY;

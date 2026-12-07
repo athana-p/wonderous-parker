@@ -1126,7 +1126,10 @@ function drawFlyingKite() {
 const SNOWMAN_SPOT = { x: 300, d: 176 }, MELT_MS = 2 * 3600000, SNOWPOP = { t0: -9 };
 function snowmanTick() {                 // appear with the snow, melt slowly without it (game-clock time, so it melts while closed too)
   const now = Clock.now(), snowy = WX.look === 'snow', m = S.snowman;
-  if (snowy && (!m || m.twig)) { S.snowman = { stage: 0, x: SNOWMAN_SPOT.x, d: SNOWMAN_SPOT.d, meltFrom: null, melt: 0 }; writeSave(S); return; }
+  if (snowy && (!m || m.twig)) { S.snowman = { stage: 0, x: SNOWMAN_SPOT.x, d: SNOWMAN_SPOT.d, meltFrom: null, melt: 0 }; if (!S.snowBuilt && (S.snowHint || 0) < 3) S.snowHintDue = true; writeSave(S); return; }
+  if (S.snowHintDue && m && !m.twig && !ROOMV.on && !(typeof UI !== 'undefined' && UI.panel) && document.getElementById('toast').classList.contains('hidden')) {     // a new snow pile: a quiet word that it can be tapped (user, 2026-12-07) — each snowfall until he's built one, three times at most
+    S.snowHintDue = false; S.snowHint = (S.snowHint || 0) + 1; writeSave(S); if (!S.snowBuilt) showToast('snowman.hint', 5000);
+  }
   if (!m || m.twig) return;
   if (snowy) { if (m.meltFrom) { m.meltFrom = null; m.meltMs = null; writeSave(S); } return; }
   const ms = WX.season === 'winter' ? MELT_MS : MELT_MS / 8;        // (out of winter it goes fast: a quarter of an hour)
@@ -1145,7 +1148,7 @@ function snowmanTap(x, y) {
     wakeThen(() => goTo(222, 226, () => setMode('sniff', 1.2, { next: () => { P.hold = 'twig'; SFX.pop(); const side = Math.sign(m.x - P.x) || 1; goTo(clamp(m.x - 62 * side, YX0, YX1), m.d - 2, () => faceThen(side, () => setMode('twigput', 0.9))); } })));
     return true;
   }
-  m.stage++; writeSave(S); SNOWPOP.t0 = TT; SFX.crunch();
+  m.stage++; S.snowBuilt = true; S.snowHintDue = false; writeSave(S); SNOWPOP.t0 = TT; SFX.crunch();
   dustPuff(m.x, Y(m.d), 8);
   return true;
 }

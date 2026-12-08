@@ -190,7 +190,7 @@ function bringBall() {
 function inviteSay() { setTimeout(() => { if (P.mode === 'waitthrow') chatShow(pickLine(IDLE_LINES.invite)); }, 600); }
 // talking in his sleep: now and then, a small dreamy bubble
 function dreamTick() {
-  if (!/^(sleep|nap|inhouse)$/.test(P.mode) || !P.present) { P.dreamAt = 0; return; }
+  if ((!/^(sleep|nap|inhouse)$/.test(P.mode) && !dozing()) || !P.present) { P.dreamAt = 0; return; }
   if (!P.dreamAt) { P.dreamAt = TT + rand(HABITS.dreamGap) * 0.5; return; }
   if (TT < P.dreamAt || performance.now() < CHATV.until) return;
   P.dreamAt = TT + rand(HABITS.dreamGap); chatShow(pickLine(IDLE_LINES.dream), 3.2, 'dream');
@@ -211,6 +211,8 @@ function sideLie() {
   let t = TT; const at = stages.map(k => (t += rand(T[k]), t));
   setMode('sidelie', t - TT, { stages, at, twitchAt: TT + rand([6, 14]) });
 }
+// on his side or belly up he's dozing (user, 2026-12-08): Zs, sleep-talk, a tap only makes him stir
+const dozing = () => P.mode === 'sidelie' && lieStage() !== 'chin';
 function lieStage() { const d = P.data; if (!d.stages) return 'side'; let i = 0; while (i < d.at.length - 1 && TT > d.at[i]) i++; return d.stages[i]; }
 function scratchEar() { setMode('scratch', HABITS.scratchTime); }
 function digHere() { setMode('dig', HABITS.digTime, { kickAt: TT }); }
@@ -226,7 +228,7 @@ function idle2Tick() {
 // his frame in these (js/stage3d.js parkerFrame3)
 function idle2Frame(m, flip) {
   const alt = (n, rate) => Math.floor(TT * rate) % n;
-  if (m === 'sidelie') { const st = lieStage(); return st === 'chin' ? { n: 'chin' + alt(2, 0.5), flip } : st === 'up' ? { n: 'upside' + alt(2, 0.5), flip } : { n: TT < (P.data.twitchUntil || 0) ? 'sidetwitch' : 'side' + alt(2, 0.6), flip }; }
+  if (m === 'sidelie') { const st = lieStage(), stir = TT < (P.data.stirUntil || 0); return st === 'chin' ? { n: 'chin' + alt(2, 0.5), flip } : st === 'up' ? { n: 'upside' + alt(2, stir ? 6 : 0.5), flip } : { n: TT < (P.data.twitchUntil || 0) ? 'sidetwitch' : 'side' + alt(2, 0.6), flip }; }
   if (m === 'scratch') return { n: 'scratch' + alt(2, 9), flip };
   if (m === 'dig') return { n: 'dig' + alt(2, 6), flip };
   return null;

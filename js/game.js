@@ -110,7 +110,7 @@ const rand = ([a, b]) => a + Math.random() * (b - a);
 const CARRY_OK = { ball: /^(fetch|pickup|trot|turn|present)$/, twig: /^(sniff|trot|turn|twigput)$/ };
 function setMode(mode, dur, data = {}) {
   if (P.hold && CARRY_OK[P.hold] && !CARRY_OK[P.hold].test(mode)) letGo();
-  if (/^(sleep|nap|inhouse)$/.test(P.mode) && !/^(sleep|nap|inhouse|stir)$/.test(mode)) for (let i = FX.length - 1; i >= 0; i--) if (FX[i].key === 'fx.z') FX.splice(i, 1);   // awake: the Zs still floating up go too
+  if ((/^(sleep|nap|inhouse)$/.test(P.mode) || P.mode === 'sidelie') && !/^(sleep|nap|inhouse|stir|sidelie)$/.test(mode)) for (let i = FX.length - 1; i >= 0; i--) if (FX[i].key === 'fx.z') FX.splice(i, 1);   // awake: the Zs still floating up go too
   P.mode = mode; P.t0 = TT; P.until = dur == null ? Infinity : TT + dur; P.data = data;
 }
 function letGo() {
@@ -223,7 +223,7 @@ const toyPick = (x, y, id) => pickNearest(toyCands(x, y, id));                  
 // asleep when you want to play: he wakes slowly first (stretchy blink), then joins in. Returns true if he had to wake.
 function wakeThen(fn) {
   if (P.mode === 'inhouse' || P.mode === 'goin') { if (sleepTime()) P.awakeUntil = TT + HABITS.companyTime; comeOut(fn); return true; }
-  if (!/^(sleep|nap|stir|sunnap|sunbelly)$/.test(P.mode)) { fn(); return false; }
+  if (!/^(sleep|nap|stir|sunnap|sunbelly)$/.test(P.mode) && !dozing()) { fn(); return false; }
   if (sleepTime()) P.awakeUntil = TT + HABITS.companyTime;        // up at night to play: stays up a while, like when you wake him
   setMode('drowsy', 1.8, { then: fn }); const [hx, hy] = parkerCenter(); fx({ type: 'glow', x: hx, y: hy, life: 0.8, r: 70, rgb: '255,240,200' });
   return true;
@@ -496,6 +496,11 @@ function tapParker() {
     if (P.wakeTaps >= HABITS.wakeTaps) { P.wakeTaps = 0; return wakeThen(() => { setMode('wag', HABITS.reactionTime.wag); SFX.pop(); }); }
     P.data.peekUntil = TT + 1.6; return;
   }
+  if (dozing()) {                          // dozing on his side or belly up (js/chat.js): one tap, he stirs; a few quick taps, he wakes
+    P.wakeTaps = TT - (P.lastTap || -9) < 1.5 ? (P.wakeTaps || 0) + 1 : 1; P.lastTap = TT;
+    if (P.wakeTaps >= HABITS.wakeTaps) { P.wakeTaps = 0; setMode('drowsy', 1.8); const [hx, hy] = parkerCenter(); fx({ type: 'glow', x: hx, y: hy, life: 0.8, r: 70, rgb: '255,240,200' }); return; }
+    P.data.stirUntil = TT + 0.9; P.data.twitchUntil = TT + 0.5; SFX.sigh && SFX.sigh(); return;
+  }
   if (/^(sleep|nap|stir)$/.test(P.mode)) {
     // a few quick taps wake him up; one tap just makes him stir
     P.wakeTaps = TT - (P.lastTap || -9) < 1.5 ? (P.wakeTaps || 0) + 1 : 1; P.lastTap = TT;
@@ -623,7 +628,7 @@ function drawFX() {
   }
 }
 function sleepZ() {
-  if (!P.present || !/sleep|nap|inhouse/.test(P.mode) || (P.mode === 'inhouse' && TT < (P.data.peekUntil || 0))) return;
+  if (!P.present || (!/sleep|nap|inhouse/.test(P.mode) && !dozing()) || (P.mode === 'inhouse' && TT < (P.data.peekUntil || 0))) return;
   const k = Math.floor(TT / 2.2);
   if (k !== P.lastZ) { P.lastZ = k; const h = P.mode !== 'inhouse' && anchor3('head'), [x, y] = h ? [h[0] - 26 * P.face, h[1] + 22] : parkerCenter(); fx({ type: 'spr', key: 'fx.z', x: x + 30 * P.face, y: y - 26, vx: 6 * P.face, vy: -14, sway: k, life: 2.6, rot: -0.15 }); }   // from the top of his head
 }

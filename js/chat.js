@@ -195,3 +195,31 @@ function dreamTick() {
   if (TT < P.dreamAt || performance.now() < CHATV.until) return;
   P.dreamAt = TT + rand(HABITS.dreamGap); chatShow(pickLine(IDLE_LINES.dream), 3.2, 'dream');
 }
+
+// ---------- idle batch two (2026-12-08): new rendered poses — lying on his side, scratching, digging ----------
+// Only while his pictures for them are in, and (until his clothes have them too) when he's wearing nothing, carrying nothing.
+function idle2Ok(pose) {
+  const fr = ST3.ready && ST3.meta && ST3.meta.pk && ST3.meta.pk.frames, on = S.wardrobe && S.wardrobe.on;
+  if (!fr || !fr[pose + '0'] || P.pack || P.hold || P.carrying) return false;      // (not with a postcard in his mouth either)
+  return !on || !!(ST3.meta.fits && ST3.meta.fits[on] && ST3.meta.fits[on][pose + '0']);
+}
+function sideLie() { setMode('sidelie', rand(HABITS.sideTime), { twitchAt: TT + rand([6, 14]) }); }       // stretched out on his side, content
+function scratchEar() { setMode('scratch', HABITS.scratchTime); }
+function digHere() { setMode('dig', HABITS.digTime, { kickAt: TT }); }
+function digKick() {                         // what his front paws throw back: earth, or snow
+  const s = depthScale(P.d), x = P.x + 34 * P.face * s, y = Y(P.d) - 2, col = WX.look === 'snow' ? '#f4f7fb' : WX.look === 'autumn' ? '#d9c08a' : '#d8c9a4';
+  for (let i = 0; i < 2; i++) fx({ type: 'spr', key: `fx.dust|${col}|${i}`, x: x + (Math.random() - 0.5) * 8, y, vx: -P.face * (40 + Math.random() * 50), vy: -40 - Math.random() * 30, g: 160, life: 0.55, rot: Math.random() * 3 });
+}
+// (from updateParker) the twitch while lying on his side, the earth flying while he digs
+function idle2Tick() {
+  if (P.mode === 'sidelie' && TT > P.data.twitchAt) { P.data.twitchUntil = TT + 0.35; P.data.twitchAt = TT + rand([8, 16]); }
+  if (P.mode === 'dig' && TT > P.data.kickAt) { P.data.kickAt = TT + 0.22; digKick(); if (Math.random() < 0.3) SFX.pat(); }
+}
+// his frame in these (js/stage3d.js parkerFrame3)
+function idle2Frame(m, flip) {
+  const alt = (n, rate) => Math.floor(TT * rate) % n;
+  if (m === 'sidelie') return { n: TT < (P.data.twitchUntil || 0) ? 'sidetwitch' : 'side' + alt(2, 0.6), flip };
+  if (m === 'scratch') return { n: 'scratch' + alt(2, 9), flip };
+  if (m === 'dig') return { n: 'dig' + alt(2, 6), flip };
+  return null;
+}

@@ -43,6 +43,8 @@ const HABITS = {
   chatTilt: 2.4, chatShow: 5,          // his head-tilt as he says it; how long the bubble stays
   // little idle things (js/chat.js): how likely among his free-time choices (awake), and how long
   idleExtra: { sneeze: 0.25, gaze: { morning: 0.9, day: 0.9, dusk: 1.1, night: 0.9 }, bring: { morning: 0.7, day: 0.6, dusk: 0.4, night: 0 } },
+  idle2: { side: { morning: 0.6, day: 1.2, dusk: 1.4, night: 1.6 }, scratch: 0.4, dig: 0.4 },     // the second batch (rendered poses): lying on his side, scratching, digging
+  sideTime: [30, 60], scratchTime: 2.2, digTime: 2.6,
   sneezeTime: 1.1, gazeTime: [5, 9], dreamGap: [70, 160],      // dreamGap: seconds between the words he mumbles in his sleep
   toys: { ball: 2.5, duck: 2, bone: 1.5, yarn: 2.2, temari: 2.2, rope: 1.8 },
   eat: 0.8,                            // a snack at his bowl

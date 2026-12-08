@@ -202,13 +202,16 @@ def build(face='open', mouth='smile', hair=False, fur_k=1.0, tex_dir='/tmp'):
 
 
 def pose(P, sit=0.0, lie=0.0, walk=0.0, phase=0.0, wag=0.0, yaw=0.0, pitch=0.0, tilt=0.0, drop=0.0, hop=0.0, heading=0.0, x=0.0, y=0.0, ears=0.0,
-         bow=0.0, roll=0.0, legup=0.0, paw=0.0, hindback=0.0, lean=0.0, twist=0.0, splay=0.0, spread=0.0, rear=0.0, reach=0.0):
+         bow=0.0, roll=0.0, legup=0.0, paw=0.0, hindback=0.0, lean=0.0, twist=0.0, splay=0.0, spread=0.0, rear=0.0, reach=0.0,
+         scratch=0.0, pawL=0.0, loose=0.0, scratchR=0.0):
     """the rig: the body tips up to sit and sinks to lie; legs follow shoulders and hips; the head stays level.
     bow: front down, rump up (play bow) · roll: turn over onto his back (radians) with legup: paws in the air ·
     paw: lift his right front paw · hindback: stretch his left hind leg out behind · lean: shift the body forward (+) or back (-) ·
     twist: turn the body about its length (a shake) · splay: legs out to the sides and back (flat on a hot day) ·
     spread: front paws apart (on his back, so the chest strap runs cleanly between them) ·
-    rear: up on his hind legs (body upright, hind legs straight) with reach: front legs up and forward (paws on a wall)"""
+    rear: up on his hind legs (body upright, hind legs straight) with reach: front legs up and forward (paws on a wall) ·
+    scratch: sitting, his left hind leg up by his ear (scratching) · pawL: lift his left front paw (digging, with paw) ·
+    loose: lying on his side, legs out long and easy (not folded under him)"""
     s = math.sin(phase); bob = abs(math.cos(phase)) * 0.025 * walk
     a = 0.62 * sit - 0.42 * bow + 1.2 * rear; pz = 0.30 - 0.08 * sit - 0.145 * lie + bob + 0.03 * bow + 0.02 * rear; py = -0.17 + 0.05 * sit + lean - 0.06 * rear
     # turned over (roll about his length): lift him so the side / back of his body just rests on the ground
@@ -227,10 +230,13 @@ def pose(P, sit=0.0, lie=0.0, walk=0.0, phase=0.0, wag=0.0, yaw=0.0, pitch=0.0, 
         sw = (s if (sx > 0) == bool(front) else -s) * 0.6 * walk
         if front:
             fold = max(lie, bow * 0.9)
-            L.rotation_euler = (-sw + 1.45 * fold + legup * 1.1 + (paw if sx > 0 else 0) + reach, sx * (0.9 * splay + 0.5 * spread), 0)
+            fold *= 1 - loose
+            L.rotation_euler = (-sw + 1.45 * fold + legup * 1.1 + (paw if sx > 0 else pawL) + reach + 0.5 * loose, sx * (0.9 * splay + 0.5 * spread), 0)
             L.scale = (1, 1, ((1 - fold) * max(0.6, min(1.6, z / L0)) + fold * 0.85 - 0.12 * legup) * (1 - rear) + rear * 1.05)
         else:
-            m = max(sit, lie) * (1 - rear); back = (hindback if sx < 0 else 0) + 1.3 * splay
-            L.rotation_euler = (-sw + 1.25 * m * (1 - splay) - back + legup * 0.7, sx * 0.35 * lie + sx * 0.5 * splay, 0)
-            L.scale = (1, 1, (1 - m) * max(0.6, min(1.4, z / L0)) + m * 0.8 - 0.1 * legup)
+            m = max(sit, lie) * (1 - rear) * (1 - loose); back = (hindback if sx < 0 else 0) + 1.3 * splay - 0.35 * loose
+            sc_ = scratch if sx < 0 else scratchR
+            if sc_: L.location = (sx * (0.115 + 0.11 * sc_), yy + 0.16 * sc_, z + 0.24 * sc_)      # (cartoon-style: the scratching foot up by his cheek — his legs are far too short to reach)
+            L.rotation_euler = (-sw + 1.25 * m * (1 - splay) - back + legup * 0.7 + 0.9 * sc_, sx * 0.35 * lie + sx * 0.5 * splay + sx * 1.1 * sc_, 0)
+            L.scale = (1, 1, (1 - m) * max(0.6, min(1.4, z / L0)) + m * 0.8 - 0.1 * legup - 0.15 * sc_)
     bpy.context.view_layer.update()

@@ -138,6 +138,7 @@ function pickNext() {
   if (w.chat && !chatReady()) delete w.chat;
   if (!asleep && !company) {               // little idle things (js/chat.js): a sneeze, gazing at the sky, bringing you his ball
     const X = HABITS.idleExtra; w.sneeze = X.sneeze; w.gaze = X.gaze[tod] || 0;
+    const I2 = HABITS.idle2; if (idle2Ok('side')) w.sidelie = (I2.side[tod] || 0) * (TT < (P.restUntil || 0) ? 1.6 : 1); if (idle2Ok('scratch')) w.scratch = I2.scratch; if (idle2Ok('dig')) w.dig = I2.dig;
     if (S.toys.includes('ball') && ballStill() && !P.hold) w.bring = (X.bring[tod] || 0) * (TT < (P.restUntil || 0) ? 0.2 : 1);
   }
   if (P.inRoom) return roomPickNext();                                                // indoors (js/room.js)
@@ -160,6 +161,9 @@ function pickNext() {
   if (k === 'chat') return chatSay() || setMode('sit', rand(HABITS.duration.sit));
   if (k === 'sneeze') return sneeze();
   if (k === 'gaze') return skyGaze();
+  if (k === 'sidelie') return sideLie();
+  if (k === 'scratch') return scratchEar();
+  if (k === 'dig') return digHere();
   if (k === 'bring') return bringBall();
   if (k === 'yawn') return setMode('yawn', HABITS.yawnTime);
   if (k === 'stretch') return setMode('stretch', HABITS.stretchTime);
@@ -308,7 +312,7 @@ function updateParker(dt) {
   if (P.mode === 'yarnbat') yarnBatTick();
   if (P.mode === 'temari') temariUpdate(dt);
   if (P.mode === 'sneeze' && !P.data.hit && TT - P.t0 > 0.42) { P.data.hit = true; sneezeHit(); }
-  dreamTick();
+  dreamTick(); idle2Tick();
   if (P.mode === 'bubblehop') bubbleHopTick();
   if (P.mode === 'chase') {
     const tx = CHASE.x - 52 * P.data.dir, step = HABITS.chaseSpeed * dt;
@@ -347,6 +351,9 @@ function updateParker(dt) {
   else if (P.mode === 'goin') { P.x = DOOR.x; P.d = DOOR.d; P.face = 1; setMode('inhouse', P.data.dur); }
   else if (P.mode === 'sneeze') sneezeDone();
   else if (P.mode === 'skygaze') setMode('sit', rand([4, 8]));
+  else if (P.mode === 'dig') setMode('sniff', rand([1.5, 2.5]));
+  else if (P.mode === 'scratch') setMode('sit', rand([3, 6]));
+  else if (P.mode === 'sidelie') setMode('sigh', HABITS.sighTime, { lie: true });
   else if (P.mode === 'goout') { if (P.data.gone) return leaveRoom(); setMode('goout', 30, { gone: true }); leaveRoom(); }     // out of the room's door: now we follow him out (js/room.js)
   else if (P.mode === 'pickup') fetchReturn();
   else if (P.mode === 'present') fetchDrop();
@@ -558,6 +565,9 @@ function parkerDrawing() {
     case 'sniff': key = `parker.sniff|${Math.floor(f / 3) % 2}`; break;
     case 'look': key = `parker.look|${Math.floor(f / 6) % 2}`; break;
     case 'lie': key = `parker.lie|${open}|0`; break;
+    case 'sidelie': { const b = [0, 1.2, 2.4, 1.2][Math.floor(TT / 0.9) % 4]; key = `parker.lie|sleepy|${b}`; break; }     // (the rendered one: on his side — js/chat.js idle2Frame)
+    case 'scratch': key = `parker.sit|calm|0|${f % 2 ? 0.25 : 0.32}`; break;
+    case 'dig': key = `parker.sniff|${f % 2}`; break;
     case 'nap': case 'sleep': { const b = [0, 1.2, 2.4, 1.2][Math.floor(TT / 0.75) % 4]; key = `parker.lie|sleepy|${b}`; break; }
     case 'stir': key = (TT - P.t0) < 0.6 ? 'parker.lie|blink|0' : 'parker.lie|sleepy|1.2'; break;
     case 'wag': key = `parker.sit|happy|${f % 2 ? 0.3 : -0.25}|0`; break;

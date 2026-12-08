@@ -153,6 +153,13 @@ if 'pk' in PARTS:
                               (('sill0', dict(wag=-Q)), ('sill1', dict(wag=Q)), ('sillL', dict(yaw=0.5)), ('sillR', dict(yaw=-0.5)))]),
             ('squint', 'open', cyc('shake', 2, twist=lambda i: 0.35 if i == 0 else -0.35, tilt=lambda i: 0.3 if i == 0 else -0.3, ears=0.45, heading=HEAD['front'])),
             ('squint', 'smile', cyc('tug', 2, lean=lambda i: -0.08 + 0.03 * i, bow=0.45, pitch=0.2, tilt=lambda i: 0.12 if i == 0 else -0.12, heading=-108)),
+            # idle batch two (user, 2026-12-08): lying on his side, easy and content (not belly-up like a belly rub), breathing,
+            # now and then a dreaming twitch; scratching with a hind leg (cartoon-style: the foot up by his chest — his legs
+            # are far too short for his ear), from the side; digging a little with his front paws, nose down, from the side
+            ('sleep', 'smile', cyc('side', 2, lie=0.3, roll=-1.45, loose=1, legup=lambda i: 0.2 + 0.05 * i, tilt=1.4, yaw=-0.1, drop=lambda i: 0.3 - 0.01 * i, pitch=0.25, wag=lambda i: Q + i * 0.5, heading=-105) +
+                               cyc('sidetwitch', 1, lie=0.3, roll=-1.45, loose=1, legup=0.3, paw=0.5, tilt=1.4, yaw=-0.1, drop=0.3, pitch=0.25, wag=Q, heading=-105)),
+            ('squint', 'open', cyc('scratch', 2, sit=1, scratchR=lambda i: 1.0 if i == 0 else 0.8, tilt=lambda i: 0.45 if i == 0 else 0.38, yaw=0.15, heading=-95)),
+            ('open', 'smile', cyc('dig', 2, bow=0.9, pitch=0.85, lean=0.05, paw=lambda i: 1.3 if i == 0 else -0.2, pawL=lambda i: -0.2 if i == 0 else 1.3, wag=lambda i: Q + i * PI, heading=-100)),
             ('happy', 'smile', cyc('nosepush', 2, pitch=lambda i: 0.72 - 0.1 * i, lean=lambda i: 0.06 + 0.03 * i, drop=0.04, wag=lambda i: Q + i * PI, heading=-122))]
     meta['pk'] = {'frames': {}}
     for tod in TODS:

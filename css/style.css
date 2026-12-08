@@ -18,6 +18,8 @@ body { font-family: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsof
 .chat { pointer-events: none; position: absolute; transform: translate(-50%, -100%); background: #fffaf2; color: #5b4237; font-size: 14px; line-height: 1.4; padding: 7px 12px; border-radius: 14px; max-width: 200px; width: max-content; text-align: center; box-shadow: 0 3px 10px rgba(90, 60, 40, 0.18); transition: opacity 0.4s; z-index: 5; }
 .chat::after { content: ''; position: absolute; left: 50%; bottom: -6px; margin-left: -6px; border: 6px solid transparent; border-bottom: 0; border-top-color: #fffaf2; }   /* (the little tail pointing down at him) */
 .chat.hidden { opacity: 0; }
+.chat.dream { background: rgba(255, 250, 242, 0.82); color: #7a6a7e; font-style: italic; font-size: 13px; }     /* talking in his sleep */
+.chat.short { font-weight: 600; }
 .toast.hidden { opacity: 0; transform: translateX(-50%) translateY(8px); pointer-events: none; }
 /* ---- bottom bar ---- */
 #bar, #roomBar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; gap: 14px; padding: 0 14px calc(env(safe-area-inset-bottom, 0px) + 16px); pointer-events: none; transition: opacity 0.3s, transform 0.3s; }

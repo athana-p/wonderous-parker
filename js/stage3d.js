@@ -230,6 +230,7 @@ function parkerFrame3(dr) {
     return { n: dir + alt(8, rate), flip: dir === 'walk' ? flip : MOVE3.vx < -4 };
   }
   if (m === 'turn') return { n: 'turn', flip: false };
+  if (m === 'skygaze') return { n: 'walkb0', flip: false };                  // gazing at the sky: his back to us (no look-up frame yet)
   if (base === 'sit') {
     if (expr === 'yawn') return { n: 'yawn', flip };
     if (expr === 'happy') return { n: (dr.lift > 4 ? 'happy' : 'sithappy') + alt(2, 8), flip };      // in the air: the standing ^^ frames

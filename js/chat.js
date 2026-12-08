@@ -126,10 +126,10 @@ function chatSay() {
   setTimeout(() => chatShow(text), 450);
   return true;
 }
-function chatShow(text) {
+function chatShow(text, secs, kind) {         // kind: 'dream' (talking in his sleep), 'short' (a sneeze)
   if (!P.present || P.pack) return;
   const el = CHATV.el || (CHATV.el = document.getElementById('chat')); if (!el) return;
-  el.textContent = text; el.classList.remove('hidden'); CHATV.until = performance.now() + HABITS.chatShow * 1000;
+  el.textContent = text; el.className = 'chat' + (kind ? ' ' + kind : ''); CHATV.until = performance.now() + (secs || HABITS.chatShow) * 1000;
   cancelAnimationFrame(CHATV.raf); chatFrame();
 }
 function chatFrame() {
@@ -141,3 +141,57 @@ function chatFrame() {
 }
 // may he say something now? (free, awake or keeping you company, not too soon after the last time)
 const chatReady = () => TT >= (P.chatAt || -1e9) + HABITS.chatGap && P.present && !P.pack;
+
+// ---------- little idle things (2026-12-07, the first batch: no new pictures) ----------
+// a sneeze (his head-shake frames, a puff, 啊嚏), gazing at the sky (from behind, now and then a thought about it),
+// bringing you his ball and waiting for a throw (if you don't, never mind), and talking in his sleep
+const IDLE_LINES = {
+  achoo: ['啊嚏！', 'Achoo!'],
+  afterSneeze: [['……有人在想我吗？', '…is someone thinking of me?', () => true], ['……是蒲公英。', '…dandelion fluff.', s => s === 'spring'], ['……花粉吧。', '…pollen, probably.', s => s === 'spring'],
+    ['……草好痒。', '…the grass tickles.', s => s === 'summer'], ['……落叶的灰。', '…leaf dust.', s => s === 'autumn'], ['……有点冷。', '…a bit chilly.', s => s === 'winter']],
+  sky: [['那朵云像一根骨头。', 'That cloud looks like a bone.', x => /sunny|cloudy|wind/.test(x.kind) && /morning|day/.test(x.tod)],
+    ['那朵云像一只猫。', 'That cloud looks like a cat.', x => /sunny|cloudy|wind/.test(x.kind) && /morning|day/.test(x.tod)],
+    ['鸟飞得好高呀。', 'The birds fly so high.', x => x.kind !== 'rain' && x.tod !== 'night'],
+    ['天好蓝。', 'The sky is so blue.', x => x.kind === 'sunny' && /morning|day/.test(x.tod)],
+    ['云要飘到哪里去呀？', 'Where are the clouds going?', x => /sunny|cloudy|wind/.test(x.kind) && x.tod !== 'night'],
+    ['雨是从哪里来的呢？', 'Where does rain come from?', x => x.kind === 'rain'],
+    ['天灰灰的。', 'The sky is all grey.', x => /rain|cloudy|fog/.test(x.kind) && x.tod !== 'night'],
+    ['雪是云掉下来的毛吗？', "Is snow the clouds' fluff falling off?", x => x.kind === 'snow'],
+    ['天变成橘子色了。', 'The sky has turned orange.', x => x.tod === 'dusk' && x.kind !== 'rain'],
+    ['星星好多呀。', 'So many stars.', x => x.tod === 'night' && /sunny|wind/.test(x.kind)],
+    ['月亮跟着我走。', 'The moon follows me around.', x => x.tod === 'night' && x.kind !== 'rain']],
+  dream: [['嗯……鸡肉干……', 'Mm… jerky…'], ['……球……别跑……', "…ball… don't run…"], ['呼……', 'Zzz…'], ['……还要……再吃一个……', '…just… one more…'],
+    ['……蒲公英……好多……', '…so many… dandelions…'], ['……麻雀……别飞……', "…sparrow… don't go…"], ['……嘿嘿……', '…hehe…'], ['……好软……', '…so soft…']],
+  invite: [['要不要一起玩？', 'Wanna play?'], ['扔一下嘛……', 'Throw it? Just once?'], ['球！球！', 'Ball! Ball!']],
+};
+const pickLine = ls => { const l = ls[Math.floor(Math.random() * ls.length)]; return LANG === 'en' ? l[1] : l[0]; };
+function skyNow() { return { kind: WX.kind, tod: currentTod() }; }
+// a sneeze: breathe in, shake, puff — and sometimes a thought after
+function sneeze() { setMode('sneeze', HABITS.sneezeTime); }
+function sneezeHit() {                      // (from updateParker, partway in)
+  const [hx, hy] = parkerCenter(), s = P.inRoom ? ROOM_K : depthScale(P.d);
+  fx({ type: 'spr', key: 'fx.puff', x: hx + 30 * P.face * s, y: hy + 8 * s, vx: 30 * P.face, vy: -10, life: 0.7, scale: 0.6 });
+  SFX.sneeze(); chatShow(pickLine([IDLE_LINES.achoo]), 1.2, 'short');
+}
+function sneezeDone() {
+  if (Math.random() < 0.45) { const ls = IDLE_LINES.afterSneeze.filter(l => l[2](WX.season)); setTimeout(() => chatShow(pickLine(ls)), 300); }
+  setMode('sit', rand([4, 8]));
+}
+// gazing at the sky: he turns his back to us and looks up a while
+function skyGaze() {
+  setMode('skygaze', rand(HABITS.gazeTime));
+  if (Math.random() < 0.5) { const ls = IDLE_LINES.sky.filter(l => l[2](skyNow())); if (ls.length) setTimeout(() => { if (P.mode === 'skygaze') chatShow(pickLine(ls)); }, 1800); }
+}
+// his ball: he goes for it, brings it to where you're looking, drops it and waits (js/game.js fetchReturn / fetchDrop)
+function bringBall() {
+  const t = S.toyPos.ball, side = Math.sign(t.x - P.x) || P.face; FETCH.invite = true;
+  goTo(clamp(t.x - 34 * side, YX0, YX1), clamp(t.d, YD0, YD1), () => faceThen(side, () => { P.hold = 'ball'; SFX.pop(); FETCH.viewX = CAM3.x + SCENE_W / 2; setMode('pickup', 0.35); }));
+}
+function inviteSay() { setTimeout(() => { if (P.mode === 'waitthrow') chatShow(pickLine(IDLE_LINES.invite)); }, 600); }
+// talking in his sleep: now and then, a small dreamy bubble
+function dreamTick() {
+  if (!/^(sleep|nap|inhouse)$/.test(P.mode) || !P.present) { P.dreamAt = 0; return; }
+  if (!P.dreamAt) { P.dreamAt = TT + rand(HABITS.dreamGap) * 0.5; return; }
+  if (TT < P.dreamAt || performance.now() < CHATV.until) return;
+  P.dreamAt = TT + rand(HABITS.dreamGap); chatShow(pickLine(IDLE_LINES.dream), 3.2, 'dream');
+}

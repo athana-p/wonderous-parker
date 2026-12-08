@@ -62,6 +62,13 @@ const SFX = {
     if (!this.ok()) return; const t = this.ctx.currentTime;
     this.noise(t, { dur: 0.9, v: 0.09, type: 'lowpass', f: 1300, f2: 300, q: 0.7, a: 0.12 });
   },
+  sneeze() {                         // 啊嚏: a little rising breath in, then a soft burst
+    if (!this.ok()) return; const c = this.ctx, t = c.currentTime;
+    this.tone(520, t, { type: 'triangle', a: 0.03, d: 0.1, v: 0.04, to: 760 });
+    const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.white(); f.type = 'bandpass'; f.frequency.value = 2200; f.Q.value = 0.7;
+    g.gain.setValueAtTime(0.0001, t + 0.12); g.gain.exponentialRampToValueAtTime(0.09, t + 0.14); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.34);
+    s.connect(f); f.connect(g); g.connect(this.master); s.start(t + 0.12, Math.random() * 0.5); s.stop(t + 0.4);
+  },
   pop() {                            // a tiny happy boop when he's tapped
     if (!this.ok()) return; this.tone(520, this.ctx.currentTime, { d: 0.16, v: 0.08, to: 760 });
   },

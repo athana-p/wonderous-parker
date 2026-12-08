@@ -136,6 +136,10 @@ function pickNext() {
     if (TT < (P.restUntil || 0)) { for (const t of own) w[t] *= 0.15; w.eat *= 0.3; if (w.trot) w.trot *= 0.4; for (const k of ['lie', 'sit', 'sigh', 'nap']) if (w[k]) w[k] *= 1.6; }   // just played: taking it easy
   }
   if (w.chat && !chatReady()) delete w.chat;
+  if (!asleep && !company) {               // little idle things (js/chat.js): a sneeze, gazing at the sky, bringing you his ball
+    const X = HABITS.idleExtra; w.sneeze = X.sneeze; w.gaze = X.gaze[tod] || 0;
+    if (S.toys.includes('ball') && ballStill() && !P.hold) w.bring = (X.bring[tod] || 0) * (TT < (P.restUntil || 0) ? 0.2 : 1);
+  }
   if (P.inRoom) return roomPickNext();                                                // indoors (js/room.js)
   if (P.wet) return shakeOff();
   if (HOUSEFX.on) return faceThen(-1, () => setMode('expect', 2));                    // the new house is going up: he watches
@@ -154,6 +158,9 @@ function pickNext() {
   const k = P.want && S.toys.includes(P.want) && !asleep ? P.want : pickWeighted(w); P.want = null;
   if (HABITS.toys[k] || k === 'eat') P.restUntil = TT + rand(HABITS.restAfterPlay);      // a game: then a rest
   if (k === 'chat') return chatSay() || setMode('sit', rand(HABITS.duration.sit));
+  if (k === 'sneeze') return sneeze();
+  if (k === 'gaze') return skyGaze();
+  if (k === 'bring') return bringBall();
   if (k === 'yawn') return setMode('yawn', HABITS.yawnTime);
   if (k === 'stretch') return setMode('stretch', HABITS.stretchTime);
   if (k === 'strut') return strut();
@@ -300,6 +307,8 @@ function updateParker(dt) {
   if (P.mode === 'sprinkplay') return sprinkUpdate(dt);
   if (P.mode === 'yarnbat') yarnBatTick();
   if (P.mode === 'temari') temariUpdate(dt);
+  if (P.mode === 'sneeze' && !P.data.hit && TT - P.t0 > 0.42) { P.data.hit = true; sneezeHit(); }
+  dreamTick();
   if (P.mode === 'bubblehop') bubbleHopTick();
   if (P.mode === 'chase') {
     const tx = CHASE.x - 52 * P.data.dir, step = HABITS.chaseSpeed * dt;
@@ -336,6 +345,8 @@ function updateParker(dt) {
   else if (P.mode === 'twigput') twigPut();
   else if (P.mode === 'temari') setMode('wag', HABITS.reactionTime.wag);
   else if (P.mode === 'goin') { P.x = DOOR.x; P.d = DOOR.d; P.face = 1; setMode('inhouse', P.data.dur); }
+  else if (P.mode === 'sneeze') sneezeDone();
+  else if (P.mode === 'skygaze') setMode('sit', rand([4, 8]));
   else if (P.mode === 'goout') { if (P.data.gone) return leaveRoom(); setMode('goout', 30, { gone: true }); leaveRoom(); }     // out of the room's door: now we follow him out (js/room.js)
   else if (P.mode === 'pickup') fetchReturn();
   else if (P.mode === 'present') fetchDrop();
@@ -447,6 +458,7 @@ function fetchDrop() {
   const s = depthScale(P.d); P.hold = null; S.toyPos.ball = { x: clamp(P.x + 44 * P.face * s, ...BALL_X), d: clamp(P.d - 8, ...BALL_D) }; BALL.z = 0; writeSave(S);
   if (FETCH.throws >= HABITS.fetchTire) { FETCH.throws = 0; setMode('pant', rand(HABITS.duration.pant)); }   // worn out: a little lie-down
   else setMode('waitthrow', HABITS.waitThrow);
+  if (FETCH.invite) { FETCH.invite = false; inviteSay(); }      // he brought it to you himself (js/chat.js bringBall): a word
 }
 TOY_START.ball = () => wakeThen(() => { P.hold && P.hold !== 'ball' && dropHeld(); const t = S.toyPos.ball, side = Math.sign(P.x - t.x) || 1; goTo(clamp(t.x + 40 * side, YX0, YX1), clamp(t.d, YD0, YD1), () => faceThen(-side, () => setMode('waitthrow', HABITS.waitThrow))); });
 function startDeparture() {
@@ -522,6 +534,8 @@ function parkerDrawing() {
     case 'shelter': { const ph = Math.floor((TT - P.t0) / 3) % 3; key = `parker.sit|${open}|0|${ph === 1 ? -0.16 : ph === 2 ? 0.1 : 0}`; break; }   // watching the rain, now and then looking up
     case 'wet': key = `parker.look|${Math.floor(f / 6) % 2}`; break;
     case 'shakeoff': key = `parker.shake|${f % 4 < 2 ? 0 : 1}`; sx = 1; break;
+    case 'sneeze': key = TT - P.t0 < 0.4 ? 'parker.sit|calm|0|-0.15' : `parker.shake|${f % 4 < 2 ? 0 : 1}`; break;     // breathe in… achoo
+    case 'skygaze': key = 'parker.sit|calm|0|-0.3'; break;                  // (the rendered one: from behind, looking up — js/stage3d.js)
     case 'sunnap': { const b = [0, 1.2, 2.4, 1.2][Math.floor(TT / 0.9) % 4]; key = `parker.lie|sleepy|${b}`; break; }
     case 'sunbelly': key = `parker.belly|${Math.floor(f / 6) % 2}`; break;
     case 'sealed': { key = `parker.stiff|${Math.floor(TT * 6) % 2}`; const pk = TT - (P.data.poke || -9); if (pk < 0.5) lift = 5 * Math.abs(Math.sin(pk * 18)) * (1 - pk / 0.5); break; }   // frozen stiff in new clothes; a tap only wobbles him

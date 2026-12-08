@@ -41,6 +41,9 @@ const HABITS = {
   restAfterPlay: [150, 300],           // seconds of taking it easy after a game: toys and trotting much less likely, lying about more
   chatGap: 150,                        // at least this many seconds between his little chats with you (js/chat.js)
   chatTilt: 2.4, chatShow: 5,          // his head-tilt as he says it; how long the bubble stays
+  // little idle things (js/chat.js): how likely among his free-time choices (awake), and how long
+  idleExtra: { sneeze: 0.25, gaze: { morning: 0.9, day: 0.9, dusk: 1.1, night: 0.9 }, bring: { morning: 0.7, day: 0.6, dusk: 0.4, night: 0 } },
+  sneezeTime: 1.1, gazeTime: [5, 9], dreamGap: [70, 160],      // dreamGap: seconds between the words he mumbles in his sleep
   toys: { ball: 2.5, duck: 2, bone: 1.5, yarn: 2.2, temari: 2.2, rope: 1.8 },
   eat: 0.8,                            // a snack at his bowl
   ropeShake: 2.4,                      // shaking the rope he won, side to side

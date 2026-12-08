@@ -196,14 +196,22 @@ function dreamTick() {
   P.dreamAt = TT + rand(HABITS.dreamGap); chatShow(pickLine(IDLE_LINES.dream), 3.2, 'dream');
 }
 
-// ---------- idle batch two (2026-12-08): new rendered poses — lying on his side, scratching, digging ----------
+// ---------- idle batch two (2026-12-08): new rendered poses — lying down (chin on paws, on his side, belly up), rubbing his head with a paw, digging ----------
 // Only while his pictures for them are in, and (until his clothes have them too) when he's wearing nothing, carrying nothing.
 function idle2Ok(pose) {
   const fr = ST3.ready && ST3.meta && ST3.meta.pk && ST3.meta.pk.frames, on = S.wardrobe && S.wardrobe.on;
   if (!fr || !fr[pose + '0'] || P.pack || P.hold || P.carrying) return false;      // (not with a postcard in his mouth either)
   return !on || !!(ST3.meta.fits && ST3.meta.fits[on] && ST3.meta.fits[on][pose + '0']);
 }
-function sideLie() { setMode('sidelie', rand(HABITS.sideTime), { twitchAt: TT + rand([6, 14]) }); }       // stretched out on his side, content
+// lying down for a good while, more and more at ease (user, 2026-12-08): his chin on his front paws, then over onto his
+// side, then belly up fast asleep with his head on its side — sometimes he stays at the first or the second
+function sideLie() {
+  const fr = ST3.meta.pk.frames, all = ['chin', 'side', 'up'].filter(k => fr[(k === 'up' ? 'upside' : k) + '0']);
+  const u = Math.random(), n = Math.min(all.length, u < 0.3 ? 1 : u < 0.65 ? 2 : 3), stages = all.slice(0, n), T = HABITS.lieStages;
+  let t = TT; const at = stages.map(k => (t += rand(T[k]), t));
+  setMode('sidelie', t - TT, { stages, at, twitchAt: TT + rand([6, 14]) });
+}
+function lieStage() { const d = P.data; if (!d.stages) return 'side'; let i = 0; while (i < d.at.length - 1 && TT > d.at[i]) i++; return d.stages[i]; }
 function scratchEar() { setMode('scratch', HABITS.scratchTime); }
 function digHere() { setMode('dig', HABITS.digTime, { kickAt: TT }); }
 function digKick() {                         // what his front paws throw back: earth, or snow
@@ -212,13 +220,13 @@ function digKick() {                         // what his front paws throw back: 
 }
 // (from updateParker) the twitch while lying on his side, the earth flying while he digs
 function idle2Tick() {
-  if (P.mode === 'sidelie' && TT > P.data.twitchAt) { P.data.twitchUntil = TT + 0.35; P.data.twitchAt = TT + rand([8, 16]); }
+  if (P.mode === 'sidelie' && lieStage() === 'side' && TT > P.data.twitchAt) { P.data.twitchUntil = TT + 0.35; P.data.twitchAt = TT + rand([8, 16]); }
   if (P.mode === 'dig' && TT > P.data.kickAt) { P.data.kickAt = TT + 0.22; digKick(); if (Math.random() < 0.3) SFX.pat(); }
 }
 // his frame in these (js/stage3d.js parkerFrame3)
 function idle2Frame(m, flip) {
   const alt = (n, rate) => Math.floor(TT * rate) % n;
-  if (m === 'sidelie') return { n: TT < (P.data.twitchUntil || 0) ? 'sidetwitch' : 'side' + alt(2, 0.6), flip };
+  if (m === 'sidelie') { const st = lieStage(); return st === 'chin' ? { n: 'chin' + alt(2, 0.5), flip } : st === 'up' ? { n: 'upside' + alt(2, 0.5), flip } : { n: TT < (P.data.twitchUntil || 0) ? 'sidetwitch' : 'side' + alt(2, 0.6), flip }; }
   if (m === 'scratch') return { n: 'scratch' + alt(2, 9), flip };
   if (m === 'dig') return { n: 'dig' + alt(2, 6), flip };
   return null;

@@ -1,7 +1,7 @@
 // ================= PARKER SAYS A FEW WORDS (2026-12-07, the user's idea) =================
 // Now and then, when he's free, he looks at you, tilts his head and says something small in a bubble over his head —
 // like chatting at home: curious about you, about the time of day, the weather, the season (and a festival on its days).
-// Never anything that makes you feel bad (no "you haven't been here for ages"). Lines the user gave are used as written.
+// Never anything that makes you feel bad (no "you haven't been here for ages"). Lines the user gave are used as written; no "你那边" (the user: just ask *you*), and a few small doggy thoughts.
 // Each line: [zh, en], in groups; a group's `when` says if it fits right now. The last lines said are kept (S.chatRecent)
 // so the same one doesn't come back soon.
 const CHAT = {
@@ -10,23 +10,23 @@ const CHAT = {
     ['你今天做了些什么呀？', 'What did you do today?'],
     ['我闻到你冰箱里食物的味道了。', 'I can smell the food in your fridge.'],
     ['你在听什么呀？', 'What are you listening to?'],
-    ['你那边现在是什么天气呀？', "What's the weather like where you are?"],
+    ['你为什么总是那么忙？我什么都不做就可以很快乐。', 'Why are you always so busy? I can be happy doing nothing at all.'],
     ['你今天开心吗？', 'Are you having a nice day?'],
     ['你在看我吗？嘿嘿。', 'Are you looking at me? Hehe.'],
     ['我们一起发会儿呆吧。', "Let's just sit here for a bit, together."],
-    ['你那边有没有小鸟？', 'Are there birds where you are?'],
+    ['你有没有发现，晒太阳的时候，时间会变慢？', 'Have you noticed that time slows down when you lie in the sun?'],
     ['你吃过饭了吗？', 'Have you eaten yet?'],
-    ['你的手机屏幕后面，是什么样子的呀？', "What's it like on the other side of your screen?"],
+    ['为什么要等到周末才休息呀？我每天都在休息。', 'Why wait for the weekend to rest? I rest every day.'],
     ['你今天有没有看到好看的云？', 'Did you see any nice clouds today?'],
     ['你喜欢什么颜色呀？我喜欢草的颜色。', 'What colour do you like? I like the colour of grass.'],
     ['你也有喜欢的玩具吗？', 'Do you have a favourite toy too?'],
     ['你有没有闻过下雨前的味道？', 'Have you ever smelled the air just before it rains?'],
-    ['你在喝什么？闻起来暖暖的。', "What are you drinking? It smells warm."],
+    ['想不通的事情，先闻一闻，再睡一觉。', "When I can't figure something out, I sniff it, then I sleep on it."],
     ['你是不是在忙呀？我在这儿陪你。', "Are you busy? I'll keep you company."],
-    ['你在笑吗？我好像听到了。', 'Are you smiling? I think I heard it.'],
+    ['你会不会也想当一会儿小狗？', 'Would you like to be a little dog, just for a while?'],
     ['你今天走了很多路吗？', 'Did you walk a lot today?'],
     ['如果你有尾巴，现在会摇吗？', 'If you had a tail, would it be wagging now?'],
-    ['你那边有什么好闻的吗？', 'Does it smell nice where you are?'],
+    ['你今天有没有好好吃饭，好好发呆？', 'Did you eat well today, and daydream a little?'],
     ['你明天想做什么呀？', 'What would you like to do tomorrow?'],
   ] },
   time: { w: 2.5, lines: [
@@ -89,7 +89,7 @@ const CHAT = {
     ['好冷呀，鼻子都凉了。', "Brr, my nose is cold.", s => s === 'winter'],
     ['呼出来的气是白的。', 'My breath is all white.', s => s === 'winter'],
     ['冬天最适合窝着了。', 'Winter is for curling up.', s => s === 'winter'],
-    ['你那边冷不冷？要穿暖和一点哦。', 'Is it cold where you are? Stay warm.', s => s === 'winter'],
+    ['天冷了，你要穿暖和一点哦。', "It's cold now — wrap up warm.", s => s === 'winter'],
   ] },
   festival: { w: 5, lines: [
     ['今天是好日子！', "Today's a special day!", f => !!f.bday],

@@ -131,7 +131,7 @@ function pickNext() {
   const tod = currentTod(), company = TT < (P.awakeUntil || 0), asleep = sleepTime() && !company;
   const w = { ...HABITS.idle[company && sleepTime() ? 'company' : asleep ? 'night' : tod === 'night' ? 'evening' : tod] };
   if (!asleep) {                         // his toys share one slice of his choices, however many he has (user, 2026-12-07: he'd seemed restless)
-    const own = S.toys.filter(t => HABITS.toys[t]), sum = own.reduce((a, t) => a + HABITS.toys[t], 0), share = HABITS.toyShare[tod] || HABITS.toyShare.day;
+    const own = S.toys.filter(t => HABITS.toys[t] && !(t === 'duck' && S.duckIn)), sum = own.reduce((a, t) => a + HABITS.toys[t], 0), share = HABITS.toyShare[tod] || HABITS.toyShare.day;
     for (const t of own) w[t] = share * HABITS.toys[t] / sum; w.eat = HABITS.eat;
     if (TT < (P.restUntil || 0)) { for (const t of own) w[t] *= 0.15; w.eat *= 0.3; if (w.trot) w.trot *= 0.4; for (const k of ['lie', 'sit', 'sigh', 'nap']) if (w[k]) w[k] *= 1.6; }   // just played: taking it easy
   }
@@ -143,6 +143,7 @@ function pickNext() {
     if (S.toys.includes('ball') && ballStill() && !P.hold) w.bring = (X.bring[tod] || 0) * (TT < (P.restUntil || 0) ? 0.2 : 1);
   }
   if (P.inRoom) return roomPickNext();                                                // indoors (js/room.js)
+  if (S.duckIn && !asleep && P.present && !P.pack) return duckBringOut();            // morning: his duck is still in the house — out it comes first (js/ideas.js)
   if (P.wet) return shakeOff();
   if (HOUSEFX.on) return faceThen(-1, () => setMode('expect', 2));                    // the new house is going up: he watches
   if (!asleep && (S.houseSeen || 1) < houseLevel()) return inspectHouse();           // a new house he hasn't been round yet
@@ -184,7 +185,7 @@ function pickNext() {
   if (k === 'sniffgift') { const g = S.gifts[Math.floor(Math.random() * S.gifts.length)], side = Math.sign(g.x - P.x) || 1; return goTo(clamp(g.x - 46 * side, YX0, YX1), clamp(g.d, YD0, YD1), () => faceThen(side, () => setMode('sniff', rand([2.5, 4])))); }
   if (k === 'inhouse') return goInHouse(rand(HABITS.duration.inhouse));
   if (k === 'sleep' && P.mode === 'inhouse') return setMode('inhouse', rand(HABITS.duration.sleep));     // already in his house: he sleeps on there
-  if (k === 'sleep' && sleepInside()) return goInHouse(rand(HABITS.duration.sleep));     // after 23:00, or a rainy night: in he goes
+  if (k === 'sleep' && sleepInside()) return duckInYard() ? duckCarryIn(rand(HABITS.duration.sleep)) : goInHouse(rand(HABITS.duration.sleep));     // after 23:00, or a rainy night: in he goes (with his duck, if it's out)
   if (k === 'sleep') { if (Math.hypot(P.x - BED[0], P.d - BED[1]) > 6) return goTo(BED[0], BED[1], () => faceThen(1, () => setMode('sleep', rand(HABITS.duration.sleep)))); return setMode('sleep', rand(HABITS.duration.sleep)); }
   setMode(k, rand(HABITS.duration[k]));
 }
@@ -660,7 +661,7 @@ function drawScene() {
   if (hasProp3('mailflag0')) drawProp3(ctx, mail ? 'mailflag1' : 'mailflag0', MAILBOX.x, MAILBOX.d);
   // ground things, back to front
   const items = S.field.map(f => ({ d: f.d, f }));
-  for (const t of S.toys) if (P.hold !== t && !(t === 'rope' && TUG.on) && !(t === 'kite' && KITE.on)) items.push({ d: S.toyPos[t].d, toy: t });
+  for (const t of S.toys) if (P.hold !== t && !(t === 'rope' && TUG.on) && !(t === 'kite' && KITE.on) && !(t === 'duck' && S.duckIn)) items.push({ d: S.toyPos[t].d, toy: t });     // (his duck: not while it's in the house with him)
   if (P.present) items.push({ d: P.d, parker: true });
   for (const g of S.gifts) items.push({ d: g.d, g });
   if (VIS.on && VIS.kind !== 'sparrow') items.push({ d: VIS.d, vis: true });
@@ -856,7 +857,8 @@ function boot() {
   if (firstTime) setTimeout(showWelcome, 400);            // bring progress over from the cut-paper game (js/welcome.js)
   const pose = DEV.get('pose');
   if (pose) { if (pose === 'sleep') { P.x = BED[0]; P.d = BED[1]; P.face = 1; } setMode(pose, 9999); }
-  else if (P.present && sleepTime()) { if (sleepInside()) { P.x = DOOR.x; P.d = DOOR.d; P.face = 1; setMode('inhouse', rand(HABITS.duration.sleep)); } else { P.x = BED[0]; P.d = BED[1]; P.face = 1; setMode('sleep', rand(HABITS.duration.sleep)); } }
+  else if (P.present && sleepTime()) { if (sleepInside()) { if (S.toys.includes('duck') && S.toyPos.duck) S.duckIn = true;      // (asleep inside: he took his duck in with him)
+    P.x = DOOR.x; P.d = DOOR.d; P.face = 1; setMode('inhouse', rand(HABITS.duration.sleep)); } else { P.x = BED[0]; P.d = BED[1]; P.face = 1; setMode('sleep', rand(HABITS.duration.sleep)); } }
   let t0 = performance.now(), last = t0, saveAt = 0, todAt = 0, rz = 0;
   addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(layout, 200); });
   addEventListener('visibilitychange', () => { if (document.hidden) writeSave(S); else tickSpawns(); });

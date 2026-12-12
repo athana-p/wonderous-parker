@@ -114,6 +114,7 @@ function drawRoom3() {
     if ((ST3.tod || TOD) === 'night') ART.draw('live.shadow.parker', ctx, x, sy + 1, (isLying() ? 64 : 46) * k, 6 * k, 0.55 / (1 + dr.lift / 34));   // (under the lamps: a soft shadow right under him)
     if (!drawParker3(ctx, dr, 1 - goOutU(), goOut3(), [P.pack && 'pack'].filter(Boolean), room3ParkerAt(x, sy, k))) drawSprite(sprite(dr.key), x, sy - dr.lift, { sx: dr.sx, scale: k * goOut3(), alpha: 1 - goOutU() });     // (going out of the door: fading into it)
     if (duckInBed()) drawDuckBed(ctx, x, sy, k);                                    // his duck asleep beside him (js/ideas.js)
+    else if (S.duckIn && decorBed()) { const a = decorAnchor(decorBed(), g); if (a) drawDuckOnBed(ctx, a); }     // (or on his bed by itself)
   });
   if (noteOnBed()) { const a = decorAnchor(decorBed(), g); drawNoteAt(ctx, a[0] + 28, a[1] - 14, a[2]); }      // a note waiting on his bed
   const L = LAY;

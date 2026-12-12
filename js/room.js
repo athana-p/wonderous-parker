@@ -403,6 +403,7 @@ function drawRoom() {
     ART.draw('live.shadow.parker', ctx, x, sy + 1, (isLying() ? 70 : 52) * k * Math.max(0.6, Math.abs(dr.sx)), 6 * k, 1 / (1 + dr.lift / 34));
     drawSprite(sprite(dr.key), x, sy - dr.lift, { sx: dr.sx, scale: k * goOut3(), alpha: 1 - goOutU() });
     if (duckInBed()) drawDuckBed(ctx, x, sy, k);
+    else if (S.duckIn && decorBed()) { const a = decorAnchor(decorBed(), g); if (a) drawDuckOnBed(ctx, a); }
   });
   if (WX.kind === 'sunny' && /morning|day/.test(currentTod())) ART.draw('live.sunPatch', ctx, R.windows, g, new Date(Clock.now()).getHours());   // the sun through the windows
   if (noteOnBed()) { const a = decorAnchor(decorBed(), g); drawNoteAt(ctx, a[0] + 28, a[1] - 14, a[2]); }      // a note waiting on his bed

@@ -4,7 +4,9 @@
 //    changed) — and tells you why the next time you're both there;
 //  · he asks, with 好呀 / 下次吧: to put out a souvenir or a piece of furniture still in the tray, to change to a wallpaper or
 //    floor you already have (never anything you'd have to buy), to push his cushion over by the window (only if a cushion is
-//    out in his room), to bring his duck in to sleep with him (only if he has the duck and it's out in the yard);
+//    out in his room);
+//  · his duck (no asking — the user, 2026-12-12): going in to sleep for the night he takes it in with him; it waits on his
+//    bed, and is by his chin when he sleeps there; in the morning he brings it back out to the yard;
 //  · he has a favourite spot in his room he keeps going back to.
 // 下次吧 is always fine: "嗯！那下次～", and that idea waits a good while before he brings it up again.
 const IDEAS = { askAt: -1e9, cur: null, el: null, raf: 0 };
@@ -19,7 +21,6 @@ const IDEA_LINES = {
   lookWarm: ['冬天了，换成暖暖的「{name}」好不好？', "It's winter — how about the warm {name}?"],
   cushionSun: ['我想把坐垫挪到窗户边晒太阳，可以吗？', 'Can I push my cushion over by the window, to lie in the sun?'],
   cushion: ['我想把坐垫挪到窗户边，趴着看外面，可以吗？', 'Can I push my cushion over by the window, to look outside?'],
-  duck: ['我想把小鸭带进屋，陪我睡觉，可以吗？', 'Can my duck come in and sleep with me?'],
   yes: ['好呀', 'Sure'], no: ['下次吧', 'Next time'],
   thanks: [['谢谢！', 'Thank you!'], ['嘿嘿，好开心。', 'Hehe, yay.'], ['太好啦！', 'Hooray!']],
   later: [['嗯！那下次～', 'Okay! Next time~'], ['好吧，那下次再说～', "Alright, another time~"]],
@@ -89,10 +90,9 @@ function ideaList() {                          // what he could ask for right no
     const cu = decorItems().find(r => r.id === 'cushion'), spot = cu && cushionSpot(cu);          // a cushion that's out in his room, and room for it by a window
     if (cu && spot && !ideaNo('cushion')) out.push({ key: 'cushion', text: L2(WX.kind === 'sunny' && /morning|day/.test(currentTod()) ? IDEA_LINES.cushionSun : IDEA_LINES.cushion), yes: () => cushionPush(cu, spot) });
   }
-  if (!S.duckBed && duckOut() && houseLevel() >= 2 && decorBed() && !ideaNo('duck')) out.push({ key: 'duck', text: L2(IDEA_LINES.duck), yes: () => { S.duckBed = true; writeSave(S); } });
   return out;
 }
-const duckOut = () => S.toys.includes('duck') && !!S.toyPos.duck && P.hold !== 'duck';     // he has his duck, and it's out in the yard
+const duckInYard = () => S.toys.includes('duck') && !!S.toyPos.duck && !S.duckIn && P.hold !== 'duck';     // he has his duck, and it's out in the yard
 const ideaReady = () => TT >= IDEAS.askAt + HABITS.askGap && !IDEAS.cur && P.present && !P.pack && !(typeof UI !== 'undefined' && UI.panel);
 function ideaAsk() {
   const ls = ideaList(); if (!ls.length) return false;
@@ -140,8 +140,28 @@ function ideasTick() {                       // (from updateParker) the cushion 
   pcNoteTick();
 }
 
+// ---------- his duck: in with him for the night, out again in the morning ----------
+// going in to sleep (js/game.js pickNext, 'sleep' inside): first he fetches his duck from the yard and carries it in
+function duckCarryIn(dur) {
+  const t = S.toyPos.duck, side = Math.sign(t.x - P.x) || 1;
+  if (P.hold && P.hold !== 'duck') dropHeld();
+  goTo(clamp(t.x - 36 * side, YX0, YX1), clamp(t.d, YD0, YD1), () => faceThen(side, () => { P.hold = 'duck'; SFX.pop();
+    goTo(DOOR.x, DOOR.d - 14, () => { P.hold = null; S.duckIn = true; writeSave(S); setMode('goin', 0.5, { dur }); }); }));
+}
+// up again and in the yard, his duck still inside: in he pops, and out he comes with it in his mouth, and puts it down
+function duckBringOut() {
+  if (P.mode !== 'inhouse') return goInHouse(1.2);
+  P.hold = 'duck'; comeOut(() => { dropHeld(); S.duckIn = false; writeSave(S); setMode('sit', rand([3, 6])); });
+}
+// his duck on the bed by itself (he's elsewhere): a, the bed's anchor (decorAnchor: x, y, size)
+function drawDuckOnBed(ctx, a) {
+  const im = typeof propImg3 === 'function' && propImg3('duck'); if (!im) return;
+  const [mx, my, mw] = propMid3(im), w = 28 * a[2], s = w / mw;
+  ctx.drawImage(im, a[0] + 30 * a[2] - mx * s, a[1] - 14 * a[2] - my * s - (im.height * s) * 0.15, im.width * s, im.height * s);
+}
+
 // ---------- his duck in bed with him, and his favourite spot ----------
-const duckInBed = () => S.duckBed && duckOut() && P.inRoom && P.onBed && typeof roomSpot === 'function' && roomSpot() && roomSpot().id === 'bed' && /^(sleep|nap|lie|stir|sidelie)$/.test(P.mode);
+const duckInBed = () => S.duckIn && P.inRoom && P.onBed && typeof roomSpot === 'function' && roomSpot() && roomSpot().id === 'bed' && /^(sleep|nap|lie|stir|sidelie)$/.test(P.mode);
 function drawDuckBed(ctx, x, y, k) {         // beside him on his bed (x, y: his spot on the screen, k: his size)
   const im = typeof propImg3 === 'function' && propImg3('duck'); if (!im) return;
   const [mx, my, mw] = propMid3(im), w = 28 * k, s = w / mw, dx = x + 60 * k * P.face;      // (tucked under his chin on the rim of the bed, facing him)

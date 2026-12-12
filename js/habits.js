@@ -44,6 +44,7 @@ const HABITS = {
   // little idle things (js/chat.js): how likely among his free-time choices (awake), and how long
   idleExtra: { sneeze: 0.25, gaze: { morning: 0.9, day: 0.9, dusk: 1.1, night: 0.9 }, bring: { morning: 0.7, day: 0.6, dusk: 0.4, night: 0 } },
   idle2: { side: { morning: 0.6, day: 1.2, dusk: 1.4, night: 1.6 }, scratch: 0.4, dig: 0.4 },     // the second batch (rendered poses): lying on his side, scratching, digging
+  askGap: 900, askLater: 3, askWait: 15,  // his ideas (js/ideas.js): at least 15 min between questions; after 下次吧 that one waits 3 days; he waits 15 s for an answer
   lieStages: { chin: [12, 25], side: [15, 30], up: [20, 40] }, scratchTime: 2.2, digTime: 2.6,     // seconds in each stage of lying down (js/chat.js sideLie)
   sneezeTime: 1.1, gazeTime: [5, 9], dreamGap: [70, 160],      // dreamGap: seconds between the words he mumbles in his sleep
   toys: { ball: 2.5, duck: 2, bone: 1.5, yarn: 2.2, temari: 2.2, rope: 1.8 },
@@ -88,7 +89,7 @@ const HABITS = {
   // in his room (house plan stage 6): what he picks when he's free indoors, and how long things last
   //   window: up on his hind legs, paws on the sill, watching the weather · rug: a roll on the rug · bed: a lie-down / nap on his bed or a cushion
   //   catnap: a nap beside the cat in her bed (when she's in) · catsniff: a sniff at her empty bed (when she's out)
-  room: { pick: { chat: 0.9, walk: 3, sniff: 2.4, sit: 1.6, bed: 1.6, window: 1.5, rug: 1.3, sigh: 0.5, catnap: 1.4, catsniff: 0.5, yawn: 0.5, stretch: 0.3, strut: 0.4 }, sill: [5, 9], roll: 3.6, peekLook: 0.6 },
+  room: { pick: { ask: 0.8, fav: 1.0, chat: 0.9, walk: 3, sniff: 2.4, sit: 1.6, bed: 1.6, window: 1.5, rug: 1.3, sigh: 0.5, catnap: 1.4, catsniff: 0.5, yawn: 0.5, stretch: 0.3, strut: 0.4 }, sill: [5, 9], roll: 3.6, peekLook: 0.6 },
   // dress-up step 2: new clothes take some getting used to (he freezes until you play with him, or for about 10 minutes);
   // a yawn now and then (more in the evening, three times as often in the hour before bed, and often right after a nap); a stretch
   // when he gets up from a nap; a little catwalk to show off his clothes — out a few steps, a pose, back again (not often)

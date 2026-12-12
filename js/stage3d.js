@@ -238,7 +238,7 @@ function parkerFrame3(dr) {
     if (expr === 'content') return { n: 'sitcontent', flip };
     if (expr === 'sleepy') return { n: 'sitsleepy', flip };
     if (expr === 'blink') return { n: 'sitblink', flip };
-    return { n: 'sit' + alt(2, /wag|arrive|gift|pose|expect|waitthrow/.test(m) ? 7 : 2), flip };
+    return { n: 'sit' + alt(2, /wag|arrive|gift|pose|expect|waitthrow|askwait/.test(m) ? 7 : 2), flip };
   }
   if (base === 'lie') {
     if (expr === 'sleepy') return { n: 'sleep' + alt(2, 0.7), flip };

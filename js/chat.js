@@ -193,7 +193,7 @@ function dreamTick() {
   if ((!/^(sleep|nap|inhouse)$/.test(P.mode) && !dozing()) || !P.present) { P.dreamAt = 0; return; }
   if (!P.dreamAt) { P.dreamAt = TT + rand(HABITS.dreamGap) * 0.5; return; }
   if (TT < P.dreamAt || performance.now() < CHATV.until) return;
-  P.dreamAt = TT + rand(HABITS.dreamGap); chatShow(pickLine(IDLE_LINES.dream), 3.2, 'dream');
+  P.dreamAt = TT + rand(HABITS.dreamGap); chatShow(pickLine(typeof duckInBed === 'function' && duckInBed() && Math.random() < 0.5 ? IDEA_LINES.duckSleep : IDLE_LINES.dream), 3.2, 'dream');
 }
 
 // ---------- idle batch two (2026-12-08): new rendered poses — lying down (chin on paws, on his side, belly up), rubbing his head with a paw, digging ----------

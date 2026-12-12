@@ -207,7 +207,7 @@ function stopYardPlay() {               // whatever he was doing in the yard sto
   FETCH.drag = null; press = null;
 }
 function roomTick() {
-  const dt = Math.min(0.05, TT - (ROOMV.lastT || TT)); ROOMV.lastT = TT; decorTick(dt); roomAvoidTick(dt);
+  const dt = Math.min(0.05, TT - (ROOMV.lastT || TT)); ROOMV.lastT = TT; decorTick(dt); roomAvoidTick(dt); ideasPushTick();
   if (ROOMV.on && !S.decor && houseLevel() > 1) decorEnsure();          // the room is never shown without its things
   if (!ROOMV.on || ROOMV.followAt == null || TT < ROOMV.followAt) return;
   ROOMV.followAt = null;
@@ -346,10 +346,12 @@ function roomPickNext() {
   const fresh = freshNext(); if (fresh) return checkThing(fresh);               // something new to have a look at
   const g = roomGeom(), things = [[R.door.x, 'door'], ...R.windows.map(w => [w.x, 'window']), ...decorItems().map(r => [decorAnchor(r, g) || [0], r]).filter(([a, r]) => a[0] && (decorDef(r.id).kind !== 'wall' || r.yc > 150)).map(([a]) => [a[0], 'thing'])];
   const cn = catNapSpot(), cb = !cn && hasHome('cat') && decorItems().find(r => r.id === 'catbed'), wp = HABITS.room.pick, rug = rugSpot(), win = windowSpot();
-  const k = pickWeighted({ chat: chatReady() ? wp.chat || 0 : 0, sneeze: HABITS.idleExtra.sneeze, sidelie: idle2Ok('side') ? 1 : 0, scratch: idle2Ok('scratch') ? HABITS.idle2.scratch : 0, walk: wp.walk, sniff: wp.sniff, sit: wp.sit, bed: napSpots().length ? wp.bed : wp.bed / 4, window: wp.window * (win ? 1 : 0.4), rug: rug ? wp.rug : 0, sigh: wp.sigh, catnap: cn ? wp.catnap : 0, catsniff: cb ? wp.catsniff : 0, yawn: wp.yawn, stretch: wp.stretch, strut: canStrut() ? wp.strut : 0 });
+  const k = pickWeighted({ ask: ideaReady() && ideaList().length ? wp.ask : 0, fav: favSpot() ? wp.fav : 0, chat: chatReady() ? wp.chat || 0 : 0, sneeze: HABITS.idleExtra.sneeze, sidelie: idle2Ok('side') ? 1 : 0, scratch: idle2Ok('scratch') ? HABITS.idle2.scratch : 0, walk: wp.walk, sniff: wp.sniff, sit: wp.sit, bed: napSpots().length ? wp.bed : wp.bed / 4, window: wp.window * (win ? 1 : 0.4), rug: rug ? wp.rug : 0, sigh: wp.sigh, catnap: cn ? wp.catnap : 0, catsniff: cb ? wp.catsniff : 0, yawn: wp.yawn, stretch: wp.stretch, strut: canStrut() ? wp.strut : 0 });
   if (k === 'catnap') { const b = decorItems().find(r => r.id === 'catbed'); return roomGo(clamp(cn[0], 44, R.w - 44), b ? b.row : 1, () => faceThen(cn[1], () => { setMode('nap', rand([20, 40])); const [hx, hy] = roomParkerCenter(); fx({ type: 'spr', key: 'fx.heart', x: hx, y: hy - 30, vy: -20, sway: 1, life: 1.6, scale: 0.8 }); })); }   // a nap next to the cat in her bed
   if (k === 'catsniff') return checkThing(cb);                                  // she's out: her bed still smells of her
   if (k === 'chat') return chatSay() || setMode('sit', rand([3, 6]));
+  if (k === 'ask') return ideaAsk() || setMode('sit', rand([3, 6]));              // an idea about his room (js/ideas.js)
+  if (k === 'fav') return goFav() || setMode('sit', rand([3, 6]));                // his favourite spot
   if (k === 'sneeze') return sneeze();
   if (k === 'sidelie') return sideLie();
   if (k === 'scratch') return scratchEar();             // a few words with you (js/chat.js)
@@ -400,6 +402,7 @@ function drawRoom() {
     const dr = parkerDrawing(), [sx, sy, k] = roomParkerScreen(), x = sx + cam;
     ART.draw('live.shadow.parker', ctx, x, sy + 1, (isLying() ? 70 : 52) * k * Math.max(0.6, Math.abs(dr.sx)), 6 * k, 1 / (1 + dr.lift / 34));
     drawSprite(sprite(dr.key), x, sy - dr.lift, { sx: dr.sx, scale: k * goOut3(), alpha: 1 - goOutU() });
+    if (duckInBed()) drawDuckBed(ctx, x, sy, k);
   });
   if (WX.kind === 'sunny' && /morning|day/.test(currentTod())) ART.draw('live.sunPatch', ctx, R.windows, g, new Date(Clock.now()).getHours());   // the sun through the windows
   if (noteOnBed()) { const a = decorAnchor(decorBed(), g); drawNoteAt(ctx, a[0] + 28, a[1] - 14, a[2]); }      // a note waiting on his bed

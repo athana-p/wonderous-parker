@@ -136,6 +136,7 @@ function pickNext() {
     if (TT < (P.restUntil || 0)) { for (const t of own) w[t] *= 0.15; w.eat *= 0.3; if (w.trot) w.trot *= 0.4; for (const k of ['lie', 'sit', 'sigh', 'nap']) if (w[k]) w[k] *= 1.6; }   // just played: taking it easy
   }
   if (w.chat && !chatReady()) delete w.chat;
+  if (!asleep && !company && ideaReady() && ideaList().length) w.ask = 0.5;          // an idea to ask you about (js/ideas.js: in the yard, only his duck)
   if (!asleep && !company) {               // little idle things (js/chat.js): a sneeze, gazing at the sky, bringing you his ball
     const X = HABITS.idleExtra; w.sneeze = X.sneeze; w.gaze = X.gaze[tod] || 0;
     const I2 = HABITS.idle2; if (idle2Ok('side')) w.sidelie = (I2.side[tod] || 0) * (TT < (P.restUntil || 0) ? 1.6 : 1); if (idle2Ok('scratch')) w.scratch = I2.scratch; if (idle2Ok('dig')) w.dig = I2.dig;
@@ -159,6 +160,7 @@ function pickNext() {
   const k = P.want && S.toys.includes(P.want) && !asleep ? P.want : pickWeighted(w); P.want = null;
   if (HABITS.toys[k] || k === 'eat') P.restUntil = TT + rand(HABITS.restAfterPlay);      // a game: then a rest
   if (k === 'chat') return chatSay() || setMode('sit', rand(HABITS.duration.sit));
+  if (k === 'ask') return ideaAsk() || setMode('sit', rand(HABITS.duration.sit));
   if (k === 'sneeze') return sneeze();
   if (k === 'gaze') return skyGaze();
   if (k === 'sidelie') return sideLie();
@@ -312,7 +314,7 @@ function updateParker(dt) {
   if (P.mode === 'yarnbat') yarnBatTick();
   if (P.mode === 'temari') temariUpdate(dt);
   if (P.mode === 'sneeze' && !P.data.hit && TT - P.t0 > 0.42) { P.data.hit = true; sneezeHit(); }
-  dreamTick(); idle2Tick();
+  dreamTick(); idle2Tick(); ideasTick();
   if (P.mode === 'bubblehop') bubbleHopTick();
   if (P.mode === 'chase') {
     const tx = CHASE.x - 52 * P.data.dir, step = HABITS.chaseSpeed * dt;
@@ -349,6 +351,7 @@ function updateParker(dt) {
   else if (P.mode === 'twigput') twigPut();
   else if (P.mode === 'temari') setMode('wag', HABITS.reactionTime.wag);
   else if (P.mode === 'goin') { P.x = DOOR.x; P.d = DOOR.d; P.face = 1; setMode('inhouse', P.data.dur); }
+  else if (P.mode === 'askwait') ideaEnd(false, true);
   else if (P.mode === 'sneeze') sneezeDone();
   else if (P.mode === 'skygaze') setMode('sit', rand([4, 8]));
   else if (P.mode === 'dig') setMode('sniff', rand([1.5, 2.5]));
@@ -546,6 +549,7 @@ function parkerDrawing() {
     case 'shelter': { const ph = Math.floor((TT - P.t0) / 3) % 3; key = `parker.sit|${open}|0|${ph === 1 ? -0.16 : ph === 2 ? 0.1 : 0}`; break; }   // watching the rain, now and then looking up
     case 'wet': key = `parker.look|${Math.floor(f / 6) % 2}`; break;
     case 'shakeoff': key = `parker.shake|${f % 4 < 2 ? 0 : 1}`; sx = 1; break;
+    case 'askwait': key = `parker.sit|${f % 12 < 6 ? 'happy' : open}|${f % 4 < 2 ? 0.26 : -0.2}|-0.08`; break;     // asking you something (js/ideas.js): wagging, looking up at you
     case 'sneeze': key = TT - P.t0 < 0.4 ? 'parker.sit|calm|0|-0.15' : `parker.shake|${f % 4 < 2 ? 0 : 1}`; break;     // breathe in… achoo
     case 'skygaze': key = 'parker.sit|calm|0|-0.3'; break;                  // (the rendered one: from behind, looking up — js/stage3d.js)
     case 'sunnap': { const b = [0, 1.2, 2.4, 1.2][Math.floor(TT / 0.9) % 4]; key = `parker.lie|sleepy|${b}`; break; }

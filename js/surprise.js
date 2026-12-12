@@ -106,7 +106,7 @@ function balloonTick(dt) {
     const hr = new Date(Clock.now()).getHours(), k = dateKey(Clock.now());
     if ((SUR.balloonForce || (balloonDay() && hr >= 9 && hr < 17 && !/rain|snow/.test(WX.kind))) && S.balloonSeen !== k && !ROOMV.on && TT > (SUR.balloonCheck || 0) && propImg3('castleballoon')) {     // (only once its picture for this time of day is in)
       SUR.balloonCheck = TT + 20;
-      if (SUR.balloonForce || Math.random() < 0.15) { const dir = Math.random() < 0.5 ? 1 : -1; SUR.balloon = { dir, x: dir > 0 ? CAM3.x - 80 : CAM3.x + SCENE_W + 80, y: V.H - 520, t0: TT, gone: 0, seen: false }; SUR.balloonForce = false; S.balloonSeen = k; writeSave(S); }
+      if (SUR.balloonForce || Math.random() < 0.15) { const dir = Math.random() < 0.5 ? 1 : -1; SUR.balloon = { dir, x: dir > 0 ? CAM3.x - 80 : CAM3.x + SCENE_W + 80, y: V.H - 660, t0: TT, gone: 0, seen: false }; SUR.balloonForce = false; S.balloonSeen = k; writeSave(S); }
     }
     return;
   }

@@ -49,7 +49,7 @@ function addV4(s) {
 //     hasn't been read yet ({ friend, toy } or null); snowman: the one you built ({ stage, x, d, meltFrom } or { twig } once melted, or null).
 //     All optional, so older v5 saves need nothing.
 function addV5(s) {
-  return Object.assign(s, { gifts: [], giftBox: {}, visits: {}, lastGiftAt: 0, homeSay: null, toyNote: null, snowman: null, snowHint: 0, snowBuilt: false, askNo: {}, pcSwapAt: 0, pcNote: null, duckIn: false, favSpot: {}, ...s });     // (snowHint: times the snow pile's hint was shown; snowBuilt: he's built one — no more hints)
+  return Object.assign(s, { gifts: [], giftBox: {}, visits: {}, lastGiftAt: 0, homeSay: null, toyNote: null, snowman: null, snowHint: 0, snowBuilt: false, askNo: {}, pcSwapAt: 0, pcNote: null, duckIn: false, favSpot: {}, digFound: null, balloonSeen: null, ...s });     // (snowHint: times the snow pile's hint was shown; snowBuilt: he's built one — no more hints)
 }
 // v6: albumSolo — places whose card he sent on his own (not with a friend), so the album can show both versions.
 //     Older saves can't tell which one arrived, so every place already in the album counts (better one too many than one lost).

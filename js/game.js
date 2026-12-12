@@ -355,7 +355,7 @@ function updateParker(dt) {
   else if (P.mode === 'askwait') ideaEnd(false, true);
   else if (P.mode === 'sneeze') sneezeDone();
   else if (P.mode === 'skygaze') setMode('sit', rand([4, 8]));
-  else if (P.mode === 'dig') setMode('sniff', rand([1.5, 2.5]));
+  else if (P.mode === 'dig') { digFind(); setMode('sniff', rand([1.5, 2.5])); }     // (sometimes a little treasure: js/surprise.js)
   else if (P.mode === 'scratch') setMode('sit', rand([3, 6]));
   else if (P.mode === 'sidelie') setMode('sigh', HABITS.sighTime, { lie: true });
   else if (P.mode === 'goout') { if (P.data.gone) return leaveRoom(); setMode('goout', 30, { gone: true }); leaveRoom(); }     // out of the room's door: now we follow him out (js/room.js)
@@ -732,6 +732,7 @@ function drawScene() {
   if (CHASE.on) ART.draw('live.leafBit', ctx, CHASE.season, CHASE.i, CHASE.x, CHASE.y, CHASE.rot, 1.9);
   drawFlyingKite();
   drawFestConfetti(ctx);
+  drawBalloon(ctx);                        // the castle balloon drifting over (js/surprise.js)
   drawFX();
   drawSay();
   ctx.restore();                                  // (end of the panned yard)
@@ -751,6 +752,7 @@ cv.addEventListener('pointerdown', e => {
   if (ROOMV.on) return roomDown(e, x, y);
   if (kiteGrab(x, y, e.pointerId)) { try { cv.setPointerCapture(e.pointerId); } catch (err) { } return; }
   if (tapBubble(x, y)) return;
+  if (surpriseTap(x, y)) return;          // the castle balloon, a shooting star (js/surprise.js)
   // dandelions, gifts, the gift box and the toys: whichever is nearest your finger wins (none hides another)
   const cands = [];
   for (const f of S.field) { const s = depthScale(f.d), dd = Math.hypot(x - f.x, y - (Y(f.d) - 36 * s)); if (dd < 30 && Clock.now() - f.born > 600) cands.push([dd, () => (collect(f), true)]); }
@@ -868,7 +870,7 @@ function boot() {
     Clock.tick(dt);
     if (TT > todAt) { todAt = TT + 1; worldTick(); wxCheck(); }
     if (TT > saveAt) { saveAt = TT + 15; writeSave(S); }
-    roomTick(); checkRub(); updateParker(dt); stage3dCamera(dt); if (PV.mode) drawPaperView(); updateBall(dt); updateVisitor(dt); updateBubbles(dt); updateYarn(dt); updateKite(dt); updateSprinkler(dt); updateChase(dt); festTick(dt); updateWeather(dt, WX, V.H, TT); parkerExtras(); catPlayTick(); sayTick(); noteTick(); homeTick(); sealTick(); sleepZ(); updateFX(dt); drawScene();
+    roomTick(); checkRub(); updateParker(dt); stage3dCamera(dt); if (PV.mode) drawPaperView(); updateBall(dt); updateVisitor(dt); updateBubbles(dt); updateYarn(dt); updateKite(dt); updateSprinkler(dt); updateChase(dt); festTick(dt); surpriseTick(dt); updateWeather(dt, WX, V.H, TT); parkerExtras(); catPlayTick(); sayTick(); noteTick(); homeTick(); sealTick(); sleepZ(); updateFX(dt); drawScene();
     if (!window.READY) window.READY = true;
     requestAnimationFrame(loop);
   };

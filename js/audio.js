@@ -62,6 +62,10 @@ const SFX = {
     if (!this.ok()) return; const t = this.ctx.currentTime;
     this.noise(t, { dur: 0.9, v: 0.09, type: 'lowpass', f: 1300, f2: 300, q: 0.7, a: 0.12 });
   },
+  howl() {                           // a soft little 嗷呜 at the full moon: a rising, then falling, breathy tone
+    if (!this.ok()) return; const t = this.ctx.currentTime;
+    this.tone(420, t, { type: 'triangle', a: 0.25, d: 0.5, v: 0.05, to: 660 }); this.tone(660, t + 0.7, { type: 'triangle', a: 0.05, d: 0.9, v: 0.045, to: 480 });
+  },
   sneeze() {                         // 啊嚏: a little rising breath in, then a soft burst
     if (!this.ok()) return; const c = this.ctx, t = c.currentTime;
     this.tone(520, t, { type: 'triangle', a: 0.03, d: 0.1, v: 0.04, to: 760 });

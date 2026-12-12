@@ -156,11 +156,14 @@ function drawSky3(ctx, sk, tod, top) {
     }
     ctx.globalAlpha = a0;
   }
+  if (typeof surpriseSky === 'function') surpriseSky(ctx, top, sx, tod);         // a rainbow after rain, shooting stars (behind the sun and the clouds: js/surprise.js)
   // the sun from 5:00 (rising, left) to 19:00 (setting, right); the moon from 19:00 to 5:00
   const hr = skyHour3(), night = tod === 'night', u = night ? (((hr - 19) % 24) + 24) % 24 / 10 : clamp((hr - 5) / 14), body = night ? sk.moon : sk.sun;
   if (body && oc < 0.5) {
     const lo = 760, hi = 330, x = lerp(-40, 440, u) + sx, y = top + (lo - (lo - hi) * Math.pow(Math.sin(Math.PI * clamp(u)), 0.6)) / PX3;   // (low in the morning and at dusk: behind the treetops)
-    ctx.globalAlpha = a0 * (oc ? 0.55 : 1); at(body, night ? m.moon.night : m.sun[tod], x, y); ctx.globalAlpha = a0;
+    const full = night && typeof fullMoon === 'function' && (fullMoon() || SUR.moonForce), ms = full ? 1.4 : 1;       // the real full moon: bigger, with a soft halo (js/surprise.js)
+    if (full) { const g = ctx.createRadialGradient(x, y, 4, x, y, 70); g.addColorStop(0, 'rgba(255,248,215,0.35)'); g.addColorStop(1, 'rgba(255,248,215,0)'); ctx.fillStyle = g; ctx.fillRect(x - 70, y - 70, 140, 140); }
+    ctx.globalAlpha = a0 * (oc ? 0.55 : 1); at(body, night ? m.moon.night : m.sun[tod], x, y, ms); ctx.globalAlpha = a0;
   }
   const n = SKY3.clouds[kind] || 4, speed = kind === 'wind' ? 9 : 2.2, tk = WX && WX.heavy ? 'heavy' : kind;
   for (let i = 0; i < n; i++) {

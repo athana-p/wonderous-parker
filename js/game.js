@@ -315,7 +315,7 @@ function updateParker(dt) {
   if (P.mode === 'yarnbat') yarnBatTick();
   if (P.mode === 'temari') temariUpdate(dt);
   if (P.mode === 'sneeze' && !P.data.hit && TT - P.t0 > 0.42) { P.data.hit = true; sneezeHit(); }
-  dreamTick(); idle2Tick(); ideasTick();
+  dreamTick(); idle2Tick();
   if (P.mode === 'bubblehop') bubbleHopTick();
   if (P.mode === 'chase') {
     const tx = CHASE.x - 52 * P.data.dir, step = HABITS.chaseSpeed * dt;
@@ -870,7 +870,7 @@ function boot() {
     Clock.tick(dt);
     if (TT > todAt) { todAt = TT + 1; worldTick(); wxCheck(); }
     if (TT > saveAt) { saveAt = TT + 15; writeSave(S); }
-    roomTick(); checkRub(); updateParker(dt); stage3dCamera(dt); if (PV.mode) drawPaperView(); updateBall(dt); updateVisitor(dt); updateBubbles(dt); updateYarn(dt); updateKite(dt); updateSprinkler(dt); updateChase(dt); festTick(dt); surpriseTick(dt); updateWeather(dt, WX, V.H, TT); parkerExtras(); catPlayTick(); sayTick(); noteTick(); homeTick(); sealTick(); sleepZ(); updateFX(dt); drawScene();
+    roomTick(); checkRub(); updateParker(dt); stage3dCamera(dt); if (PV.mode) drawPaperView(); updateBall(dt); updateVisitor(dt); updateBubbles(dt); updateYarn(dt); updateKite(dt); updateSprinkler(dt); updateChase(dt); festTick(dt); surpriseTick(dt); ideasTick(); updateWeather(dt, WX, V.H, TT); parkerExtras(); catPlayTick(); sayTick(); noteTick(); homeTick(); sealTick(); sleepZ(); updateFX(dt); drawScene();
     if (!window.READY) window.READY = true;
     requestAnimationFrame(loop);
   };

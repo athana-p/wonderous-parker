@@ -3,7 +3,8 @@
 // (another will come): a rainbow after rain, shooting stars at night (more on the nights of the real meteor showers),
 // a little treasure he sometimes digs up, a castle-shaped balloon drifting over the yard about once a week, and on the
 // nights the moon is really full, a bigger moon — and a soft little howl.
-const SUR = { meteor: null, nextMeteor: 0, balloon: null, howlAt: 0, seenMeteor: 0 };
+const SUR = { meteor: null, nextMeteor: 0, balloon: null, howlAt: 0, seenMeteor: 0, openAt: 0 };
+addEventListener('visibilitychange', () => { if (!document.hidden) SUR.openAt = TT; });     // (coming back to the game counts as opening it)
 const SUR_LINES = {
   rainbow: [['彩虹！', 'A rainbow!'], ['雨停了，有彩虹。', 'The rain stopped — there is a rainbow.']],
   meteor: [['啊，流星！', 'Oh, a shooting star!']],
@@ -104,9 +105,12 @@ function balloonTick(dt) {
   const B = SUR.balloon;
   if (!B) {
     const hr = new Date(Clock.now()).getHours(), k = dateKey(Clock.now());
-    if ((SUR.balloonForce || (balloonDay() && hr >= 9 && hr < 17 && !/rain|snow/.test(WX.kind))) && S.balloonSeen !== k && !ROOMV.on && TT > (SUR.balloonCheck || 0) && propImg3('castleballoon')) {     // (only once its picture for this time of day is in)
-      SUR.balloonCheck = TT + 20;
-      if (SUR.balloonForce || Math.random() < 0.15) { const dir = Math.random() < 0.5 ? 1 : -1; SUR.balloon = { dir, x: dir > 0 ? CAM3.x - 80 : CAM3.x + SCENE_W + 80, y: V.H - 660, t0: TT, gone: 0, seen: false }; SUR.balloonForce = false; S.balloonSeen = k; writeSave(S); }
+    if ((SUR.balloonForce || (balloonDay() && hr >= 9 && hr < 17 && !/rain|snow/.test(WX.kind))) && S.balloonSeen !== k && !ROOMV.on && propImg3('castleballoon')) {     // (only once its picture for this time of day is in)
+      // no waiting (the user, 2026-12-16): on its day, open the game and it's already up there, drifting over the yard;
+      // if the game was already open when 9 o'clock came, it drifts in from the edge instead of popping up mid-sky
+      const dir = Math.random() < 0.5 ? 1 : -1, open = TT - SUR.openAt < 20 && !SUR.balloonForce;
+      SUR.balloon = { dir, x: open ? CAM3.x + SCENE_W * (dir > 0 ? 0.3 : 0.7) : dir > 0 ? CAM3.x - 80 : CAM3.x + SCENE_W + 80, y: V.H - 660, t0: TT, gone: 0, seen: false };
+      SUR.balloonForce = false; S.balloonSeen = k; writeSave(S);
     }
     return;
   }

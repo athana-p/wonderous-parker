@@ -135,7 +135,9 @@ function cushionPush(cu, spot) {             // he walks round behind it and nud
     IDEAS.push = null; cu.x = spot.x; S.decor.custom = true; writeSave(S); roomBed('lie', cu); } }); }));
 }
 function ideasPushTick() { if (IDEAS.push && P.mode === 'trot') IDEAS.push.cu.x = P.x + IDEAS.push.off; else if (IDEAS.push) IDEAS.push = null; }     // (every frame, from js/room.js roomTick: the cushion going along in front of his nose)
-function ideasTick() {                       // (from updateParker) the cushion following his nose; the postcard; his note about it
+addEventListener('visibilitychange', () => { if (!document.hidden) IDEAS.pcAt = 0; });     // back to the game: look at once, no waiting
+function ideasTick() {                       // (every frame, from the main loop, whatever he's doing) the postcard; his note about it — due while the game
+                                             //  was closed, he changes it the moment you open it (the user, 2026-12-16: no waiting about)
   if (TT > (IDEAS.pcAt || 0)) { IDEAS.pcAt = TT + 20; pcSwapTick(); }
   pcNoteTick();
 }

@@ -326,6 +326,212 @@ def stash_nuts(at, n):
     S_ = visitors.stash(Vector(at), n); S_.scale = (1.25, 1.25, 1.25); MADE.append(S_); return S_
 
 
+
+# ================= made from his friends' gifts (js/craft.js, the user 2026-12-17): flowers and pine cones, 20 and 40 =================
+DRY = ['#d9a0a6', '#a98ad8', '#e8c77a', '#f3e6cc', '#e0b08a']
+def _flower(G, at, r, col, i):
+    """a little dried flower head facing the camera a bit: five petals round a golden middle"""
+    x, y, z = at
+    for k in range(5):
+        a = k / 5 * 2 * math.pi + i
+        ball('fp_dfPetal', F('dfP' + col, col, sheen=0.7, bump=0.3), (x + math.cos(a) * r, y - 0.004, z + math.sin(a) * r), r * 0.75, G, (1, 0.45, 1))
+    ball('fp_dfMid', F('dfMid', '#e9b949', sheen=0.5), (x, y - 0.012, z), r * 0.55, G)
+def _bouquet(G, base, n, spread, h, s, seed):
+    """dried flowers and a few wheat-like sprigs fanning up out of a pot at `base` (paper units s)"""
+    rnd = random.Random(seed); bx, by, bz = base
+    for i in range(n):
+        a = (i / max(1, n - 1) - 0.5) * spread + rnd.uniform(-0.12, 0.12); L = h * rnd.uniform(0.78, 1.0)
+        tip = (bx + math.sin(a) * L * 0.62, by + rnd.uniform(-0.03, 0.02), bz + math.cos(a) * L)
+        mid = (bx + math.sin(a) * L * 0.25, by, bz + math.cos(a) * L * 0.5)
+        tube('fp_dfStem', [(bx, by, bz), mid, tip], 0.0035, F('dfStem', '#8f9a5e', sheen=0.4), G)
+        if i % 4 == 3:                             # a sprig: little seed heads up the top of the stem
+            for k in range(5):
+                t = 0.72 + k * 0.06; p = (bx + math.sin(a) * L * 0.62 * t, by, bz + math.cos(a) * L * t)
+                ball('fp_dfSeed', F('dfSeed', '#dcbf7e', sheen=0.5), p, 2.2 * s, G, (0.7, 0.7, 1.3))
+        else: _flower(G, tip, rnd.uniform(3.2, 4.4) * s, DRY[(i * 3 + seed) % len(DRY)], i)
+        if i % 3 == 1: ball('fp_dfLeaf', F('dfLeaf', '#9aa56a', sheen=0.4), mid, 3 * s, G, (1.6, 0.4, 0.7))
+
+
+def driedflowers(at):
+    """20 flowers: a little cream jug with a blue band, full of dried flowers (stands on a shelf, like his souvenirs)"""
+    G = _g('driedflowers', at); s = UW; jm = F('jug', '#f4ead8', '#efe2cc', sheen=0.5, bump=0.15)
+    blobs('jug', jm, [('ell', (0, 0, 9 * s), (9 * s, 7 * s, 9 * s)), ('ell', (0, 0, 18 * s), (5.5 * s, 4.5 * s, 4 * s))], G, res=0.008)
+    prim('torus', 'fp_jugRim', jm, (0, 0, 21.5 * s), (1, 0.85, 1), parent=G, major_radius=5.5 * s, minor_radius=1.3 * s, major_segments=24, minor_segments=8)
+    prim('torus', 'fp_jugBand', F('jugBand', '#6f9ccf', sheen=0.6), (0, 0, 10 * s), (1, 0.8, 1), parent=G, major_radius=9.1 * s, minor_radius=0.9 * s, major_segments=32, minor_segments=6)
+    _bouquet(G, (0, 0, 20 * s), 9, 1.3, 30 * s, s, 2)
+    return G
+
+
+def flowerbasket(at):
+    """40 flowers: a round wicker basket on the floor brimming with dried flowers"""
+    G = _g('flowerbasket', at); s = U; wk = F('wicker', '#c9955a', '#b88448', sheen=0.4, bump=0.6, scale=90)
+    prim('cone', 'fp_bask', wk, (0, 0, 12 * s), (1, 0.8, 1), parent=G, radius1=17 * s, radius2=21 * s, depth=24 * s, vertices=40)
+    for k in range(5):                              # the weave: rings round it
+        z = 3 * s + k * 5 * s; r = 17 * s + (21 - 17) * s * (z / (24 * s))
+        prim('torus', 'fp_baskRing', F('wicker2', '#b07a42', sheen=0.4, bump=0.5), (0, 0, z), (1, 0.8, 1), parent=G, major_radius=r + 0.004, minor_radius=1.3 * s, major_segments=48, minor_segments=8)
+    prim('torus', 'fp_baskRim', wk, (0, 0, 24 * s), (1, 0.8, 1), parent=G, major_radius=21 * s, minor_radius=2.2 * s, major_segments=48, minor_segments=10)
+    _bouquet(G, (0, 0.03, 16 * s), 15, 2.0, 40 * s, s, 5)
+    _bouquet(G, (0, -0.06, 18 * s), 7, 1.4, 26 * s, s, 8)
+    return G
+
+
+def _pinecone(G, at, s, tilt=0.0, k=1.0):
+    """a felt pine cone hanging tip down from its stem at `at`"""
+    C = empty('fp_pc', tuple(at), G, (0, tilt, 0)); pc = F('pine', '#9a643a', '#7f512e', sheen=0.4, bump=0.5); pc2 = F('pine2', '#b27a48', sheen=0.4, bump=0.5)
+    n = 6
+    for i in range(n):
+        z = -(1.5 + i * 2.1) * s * k; rr = (3.6 * math.sin(math.pi * (n - i - 0.3) / (n + 0.4)) + 0.8) * s * k
+        prim('cone', 'fp_pcRing', pc if i % 2 else pc2, (0, 0, z), (1, 0.85, 1), (0, 0, i * 0.5), C, radius1=rr, radius2=rr * 0.3, depth=2.6 * s * k, vertices=8)
+    tube('fp_pcStem', [(0, 0, 0), (0, 0, 1.2 * s * k)], 0.0045, F('twig', '#7a5236'), C)
+    return C
+
+
+def pinestring(at):
+    """20 pine cones: a string of them across the wall, hung from two nails, the cones at different lengths"""
+    G = _g('pinestring', at); s = UW; tw = F('twine', '#c9a77a', sheen=0.5)
+    pts = [(x * s, -0.02, -(4 + 9 * (1 - (x / 38) ** 2)) * s) for x in range(-38, 39, 4)]
+    tube('fp_twine', pts, 0.0025, tw, G)
+    for sx in (-1, 1): ball('fp_nail', F('nail', '#5b4a40'), (sx * 38 * s, -0.01, -4 * s), 1.8 * s, G)
+    for j, x in enumerate((-28, -18, -8, 2, 12, 22, 31)):
+        top = -(4 + 9 * (1 - (x / 38) ** 2)) * s; drop = (5, 10, 7, 12, 6, 9, 5)[j] * s
+        tube('fp_pcDrop', [(x * s, -0.02, top), (x * s, -0.022, top - drop)], 0.0018, tw, G)
+        _pinecone(G, (x * s, -0.026, top - drop), s, tilt=(j % 3 - 1) * 0.12, k=1.05 + 0.12 * (j % 2))
+    return G
+
+
+def pinewreath(at):
+    """40 pine cones: a round wreath of them with a few dried flowers and a red felt bow, on a ribbon from a nail"""
+    G = _g('pinewreath', at); s = UW; R = 20 * s; cz = -34 * s
+    prim('torus', 'fp_wrBase', F('wrBase', '#7a8a52', '#6f7f48', sheen=0.4, bump=0.6), (0, -0.02, cz), (1, 1, 1), (math.pi / 2, 0, 0), G, major_radius=R, minor_radius=4 * s, major_segments=48, minor_segments=12)
+    for i in range(14):                         # lying round the ring, one after another, a little in and out
+        a = i / 14 * 2 * math.pi + 0.15; rr = R + (1.5 if i % 2 else -1.5) * s
+        p = (math.cos(a) * rr, -0.09 - (i % 2) * 0.012, cz + math.sin(a) * rr)
+        C = _pinecone(G, p, s, k=0.85); C.rotation_euler = (0, -a + (0.35 if i % 2 else -0.2), 0)
+    rnd = random.Random(4)
+    for i in range(4):                          # a few dried flowers among them (fewer than the cones: it's the cones' wreath)
+        a = i / 4 * 2 * math.pi + 0.9; p = (math.cos(a) * (R - 3 * s), -0.125, cz + math.sin(a) * (R - 3 * s))
+        _flower(G, p, 3.0 * s, DRY[i % len(DRY)], i)
+    bm = F('bow', '#d9483a', sheen=0.9)
+    top = (0, -0.12, cz + R + 2 * s)
+    for sx in (-1, 1):
+        ball('fp_bowLoop', bm, (top[0] + sx * 5 * s, top[1], top[2] + 1 * s), 4.5 * s, G, (1.2, 0.5, 0.8))
+        tube('fp_bowTail', [top, (sx * 4 * s, -0.12, top[2] - 7 * s), (sx * 7 * s, -0.118, top[2] - 12 * s)], 0.0055, bm, G)
+    ball('fp_bowKnot', bm, top, 2.6 * s, G, (1, 0.7, 1))
+    tube('fp_wrRibbon', [(0, -0.02, 0), (0, -0.03, cz + R)], 0.004, bm, G)
+    ball('fp_nail', F('nail', '#5b4a40'), (0, -0.01, 0), 1.8 * s, G)
+    return G
+
+
+# ---- smooth pebbles (the sparrow's, the cat's, the squirrel's): 20 → three painted as the friends who brought them, 40 → a pebble picture ----
+def _paint(name, col): return mat('pt' + name, felt, col, sheen=0.35, bump=0.06, scale=260)
+def _on_stone(c, r, x, z, lift=0.0015):
+    """a point on the front of an upright stone (centre c, radii r): where a dab of paint goes"""
+    u, w = (x - c[0]) / r[0], (z - c[2]) / r[2]; k = max(0.0, 1 - u * u - w * w)
+    return (x, c[1] - r[1] * math.sqrt(k) - lift, z)
+def _dab(G, name, col, c, r, x, z, rx, rz, rot=0.0, lift=0.0015):
+    p = _on_stone(c, r, x, z, lift); ob = ball('fp_dab', _paint(name, col), p, 1.0, G, (rx, 0.0016, rz)); ob.rotation_euler = (0, rot, 0); return ob
+
+
+def paintedpebbles(at):
+    """20 pebbles: three smooth stones standing in a row, painted as the friends who brought them — the sparrow, the squirrel, the cat"""
+    G = _g('paintedpebbles', at); s = UW; INKc = '#3a2c28'
+    # the sparrow: a tan stone, a brown cap, white cheeks, an orange beak, a wing
+    c, r = (-17 * s, 0, 7 * s), (7.5 * s, 4.5 * s, 7 * s)
+    ball('fp_pebS', _paint('sp', '#d9b48a'), c, 1.0, G, r)
+    _dab(G, 'spCap', '#8a5a3a', c, r, -16 * s, 11.5 * s, 4.5 * s, 2.2 * s)
+    for sx in (-1, 1): _dab(G, 'spCheek', '#fbf3e4', c, r, (-17 + sx * 3.4) * s, 7 * s, 1.8 * s, 1.5 * s, lift=0.002)
+    for sx in (-1, 1): _dab(G, 'ink', INKc, c, r, (-17 + sx * 2.1) * s, 8.5 * s, 0.75 * s, 0.85 * s, lift=0.0025)
+    _dab(G, 'spBeak', '#f0913a', c, r, -17 * s, 6.3 * s, 1.3 * s, 0.9 * s, lift=0.0025)
+    _dab(G, 'spWing', '#a8764c', c, r, -21.5 * s, 3.4 * s, 2.4 * s, 1.6 * s, 0.5)
+    # the squirrel: an orange stone, cream tummy, round ears, a painted tail curling up one side
+    c, r = (0, 0.002, 8.5 * s), (7 * s, 4.6 * s, 8.5 * s)
+    ball('fp_pebQ', _paint('sq', '#d98a4a'), c, 1.0, G, r)
+    _dab(G, 'sqTum', '#f6e2c2', c, r, 0.5 * s, 4.5 * s, 3.3 * s, 3.4 * s)
+    for sx in (-1, 1): _dab(G, 'sqEar', '#a8582a', c, r, sx * 3.6 * s, 15 * s, 1.3 * s, 1.5 * s, lift=0.002)
+    for sx in (-1, 1): _dab(G, 'ink', INKc, c, r, sx * 2.1 * s, 10.8 * s, 0.75 * s, 0.85 * s, lift=0.0025)
+    _dab(G, 'ink', INKc, c, r, 0, 9.2 * s, 0.7 * s, 0.5 * s, lift=0.0025)
+    for k, (x, z, rr) in enumerate(((5.2, 4, 1.4), (5.8, 7, 1.5), (5.4, 10.2, 1.4), (4.2, 12.6, 1.1))): _dab(G, 'sqTail', '#a8582a', c, r, x * s, z * s, rr * s, rr * s, lift=0.002)
+    # the cat: a ginger stone, stripes, white muzzle, pointed ears, a blue collar with a gold bell
+    c, r = (17 * s, 0, 7.5 * s), (7.5 * s, 4.5 * s, 7.5 * s)
+    ball('fp_pebC', _paint('ca', '#f0a35a'), c, 1.0, G, r)
+    for sx in (-1, 1): _dab(G, 'caEar', '#d27b38', c, r, (17 + sx * 3.8) * s, 13.2 * s, 1.5 * s, 1.9 * s, -sx * 0.35, lift=0.002)
+    for k in (-1, 0, 1): _dab(G, 'caStripe', '#d27b38', c, r, (17 + k * 1.8) * s, 13.0 * s, 0.6 * s, 1.4 * s, k * 0.2, lift=0.002)
+    _dab(G, 'caMuz', '#fdebd2', c, r, 17 * s, 7.2 * s, 2.8 * s, 1.9 * s, lift=0.002)
+    for sx in (-1, 1): _dab(G, 'ink', INKc, c, r, (17 + sx * 2.4) * s, 9.4 * s, 0.75 * s, 0.85 * s, lift=0.0025)
+    _dab(G, 'caNose', '#e98a8a', c, r, 17 * s, 7.9 * s, 0.7 * s, 0.5 * s, lift=0.003)
+    _dab(G, 'caCollar', '#4f8fd6', c, r, 17 * s, 4.4 * s, 4.6 * s, 0.7 * s, lift=0.002)
+    _dab(G, 'caBell', '#f5c04a', c, r, 17 * s, 3.4 * s, 0.9 * s, 0.9 * s, lift=0.003)
+    return G
+
+
+# the pebble picture: pebbles glued on a linen board in a wooden frame. (u, v) on the board, v up from its middle, paper units
+PEB_COL = {'ink': '#3a2c28', 'sp': '#c89a6c', 'spD': '#8a5a3a', 'spW': '#fbf3e4', 'beak': '#f0913a', 'sq': '#d98a4a', 'sqD': '#a8582a', 'sqT': '#f6e2c2',
+           'ca': '#f0a35a', 'caD': '#d27b38', 'caW': '#fdebd2', 'blue': '#4f8fd6', 'gold': '#f5c04a', 'grass': '#8fb26a', 'pk': '#fbf8f2', 'pk2': '#f1ece2', 'pkTail': '#f3eee4', 'pkEar': '#f2cfb4', 'pkCheek': '#f4a7a7', 'pkHar': '#e0594f', 'grass2': '#7aa35a',
+           'wall': '#c2bcb2', 'wall2': '#b0a99e', 'roof': '#d9774f', 'roof2': '#c9663f', 'door': '#8a5a3a', 'win': '#f6d98a', 'sun': '#f5c04a', 'sun2': '#f2b23a'}
+def _figure(who, k, ox, oy):
+    """one of them in pebbles — the sparrow, the squirrel, the cat, or Parker — centred at ox, standing at oy, size k"""
+    P = []
+    def a(col, u, v, ru, rv, rot=0.0): P.append((col, ox + u * k, oy + v * k, ru * k, rv * k, rot))
+    if who == 'sp':
+        a('sp', -3, 6, 6.5, 5, 0.15); a('spD', -5, 7, 3.8, 2.8, 0.4); a('sp', 2.5, 12.5, 4, 3.8); a('spD', 2.5, 15.4, 3, 1.4)
+        a('spW', 3.5, 11.6, 1.6, 1.3); a('ink', 4, 13, 0.8, 0.8); a('beak', 6.6, 12.2, 1.6, 0.9); a('spD', -9.5, 8.5, 3, 1.4, -0.5)
+        a('beak', -3, 0.6, 0.5, 1.2); a('beak', -0.5, 0.6, 0.5, 1.2)
+    elif who == 'sq':
+        a('sq', 0, 7, 5.4, 6.6); a('sqT', 1.2, 6, 3, 4.4); a('sq', 1.5, 16, 4.4, 4); a('sqD', -0.6, 20.4, 1.3, 1.9); a('sqD', 3.6, 20.4, 1.3, 1.9)
+        a('ink', 3.2, 16.6, 0.8, 0.8); a('ink', 5.6, 15.4, 0.6, 0.5)
+        for u, v, r in ((-6.5, 4, 3.2), (-8.4, 9.5, 3.4), (-7.8, 15, 3.2), (-5.2, 19.2, 2.6), (-2.6, 21.6, 1.8)): a('sqD' if v > 14 else 'sq', u, v, r, r)
+    elif who == 'ca':
+        a('ca', 0, 6.5, 6.4, 5.8); a('ca', 0.5, 15.5, 4.8, 4.4); a('caD', -2.4, 20.2, 1.5, 2.2, 0.35); a('caD', 3.4, 20.2, 1.5, 2.2, -0.35)
+        a('caW', 0.8, 13.8, 2.1, 1.4); a('ink', -1, 16.2, 0.75, 0.8); a('ink', 2.4, 16.2, 0.75, 0.8); a('blue', 0.5, 11.4, 3.6, 0.8); a('gold', 0.5, 10.4, 0.9, 0.9)
+        for u, v in ((6.5, 3.5), (8.2, 6.5), (8.6, 9.8), (7.6, 12.6)): a('caD', u, v, 1.6, 1.6)
+        a('caD', -2, 7.5, 0.6, 2.4); a('caD', 1.5, 7.5, 0.6, 2.4)
+    elif who == 'pk':                               # Parker, sitting, facing us: white pebbles, cream inside his ears, pink cheeks, his harness
+        a('pkTail', 7.2, 7.5, 3.4, 3.2); a('pk', 0, 7.5, 7.2, 7.6); a('pk2', -3, 1.2, 2.6, 1.6); a('pk2', 3, 1.2, 2.6, 1.6)
+        a('pkHar', 0, 12.6, 5.6, 1.0); a('blue', -2.6, 8.6, 0.9, 3.4, 0.35); a('gold', 2.6, 8.6, 0.9, 3.4, -0.35)
+        a('pk2', -5.4, 24.4, 2.9, 2.4, 0.3); a('pk2', 5.4, 24.4, 2.9, 2.4, -0.3); a('pk2', -6.1, 26.6, 1.5, 1.7, 0.4); a('pk2', 6.1, 26.6, 1.5, 1.7, -0.4)
+        a('pk', 0, 19, 8.4, 6.8)
+        a('pkEar', -5.6, 25.0, 1.2, 1.5, 0.3); a('pkEar', 5.6, 25.0, 1.2, 1.5, -0.3); a('pkEar', -2.6, 22.6, 1.1, 0.7); a('pkEar', 2.6, 22.6, 1.1, 0.7)
+        a('ink', -3.2, 19.4, 0.95, 1.05); a('ink', 3.2, 19.4, 0.95, 1.05); a('ink', 0, 17.2, 1.0, 0.7)
+        a('pkCheek', -5.4, 16.8, 1.5, 1.0); a('pkCheek', 5.4, 16.8, 1.5, 1.0)
+    return P
+
+
+def pebbleart(at, scene='friends'):
+    """40 pebbles: a picture made of pebbles in a wooden frame — the three friends (and, in the other version, the little house and the sun)"""
+    G = _g('pebbleart', at); s = UW
+    outer = [(-38 * s, -62 * s), (38 * s, -62 * s), (38 * s, -6 * s), (-38 * s, -6 * s)]
+    fr = shape_prism('fp_paFrame', outer, 0.03, Wd('frame', '#b57a4a', '#a06a40', 10, 'X'), G, (0, -0.035, 0), bevel=0.006)
+    cut = _rbox('fp_paCut', None, (0, -0.03, -34 * s), (68 * s, 0.2, 48 * s), G, bevel=0.0); cut.hide_render = True
+    m_ = fr.modifiers.new('win', 'BOOLEAN'); m_.operation = 'DIFFERENCE'; m_.object = cut; m_.solver = 'EXACT'
+    box('paBoard', F('linen', '#efe4cf', '#e6d9c0', sheen=0.4, bump=0.5, scale=260), (0, -0.032, -34 * s), (70 * s, 0.01, 50 * s), G, bevel=0.0)
+    cz = -34 * s; P = []
+    def a(col, u, v, ru, rv, rot=0.0): P.append((col, u, v, ru, rv, rot))
+    if scene == 'house':
+        for j in range(4):                          # the house: a block of grey wall pebbles, a roof of red pebbles in rows, a door, a window
+            for i in range(5): a('wall' if (i + j) % 2 else 'wall2', -27 + i * 4.3 + (j % 2) * 0.6, -9.5 + j * 3.9, 2.3, 2.0)
+        for r_, (n, v) in enumerate(((7, 7.3), (5, 10.4), (3, 13.3), (1, 16))):
+            for i in range(n): a('roof' if (i + r_) % 2 else 'roof2', -18.4 + (i - (n - 1) / 2) * 4.0, v, 2.4, 1.7)
+        a('door', -16.6, -8.2, 1.9, 3.1); a('gold', -15.6, -8.2, 0.5, 0.5); a('win', -23.2, -2.6, 1.7, 1.6); a('win', -10.6, -2.6, 1.7, 1.6)
+        a('sun', 23, 14, 3.6, 3.6)
+        for k in range(8): t = k / 8 * 2 * math.pi; a('sun2', 23 + math.cos(t) * 6.2, 14 + math.sin(t) * 6.2, 1.0, 1.0)
+        for who, x in (('pk', -3.5), ('sp', 8.5), ('sq', 18), ('ca', 28)): P += _figure(who, 0.58 if who == 'pk' else 0.46, x, -12.5)
+        gv = -13
+    else:
+        for who, x in (('sp', -28), ('sq', -11.5), ('pk', 5), ('ca', 23)): P += _figure(who, 0.86, x, -11.5)
+        for u, v, col in ((-32, -11, 'roof'), (-19, -11.5, 'win'), (13, -11, 'roof'), (31, -11.5, 'win')):          # little pebble flowers in the grass
+            for k in range(5): t = k / 5 * 2 * math.pi; a(col, u + math.cos(t) * 1.3, v + 2 + math.sin(t) * 1.3, 0.9, 0.9)
+            a('gold', u, v + 2, 0.6, 0.6)
+        a('roof2', 3, 19.5, 1.8, 1.6, 0.6); a('roof2', 4.9, 19.5, 1.8, 1.6, -0.6); a('roof2', 3.95, 17.9, 1.5, 1.6)       # a pebble heart above them
+        gv = -13
+    for i in range(19): P.append(('grass' if i % 2 else 'grass2', -32 + i * 3.55, gv - 2 + (i % 3) * 0.6, 1.9, 1.3, 0.2 * (i % 3 - 1)))      # a row of green pebbles: the grass
+    for col, u, v, ru, rv, rot in P:
+        d = 0.012 if col in ('ink', 'beak', 'gold', 'win') and ru < 2 else 0.009
+        ob = ball('fp_paPeb', mat('pa' + col, felt, PEB_COL[col], sheen=0.45, bump=0.2, scale=180), (u * s, -0.042 - (0.006 if ru < 2 else 0), cz + v * s), 1.0, G, (ru * s, d, rv * s))
+        ob.rotation_euler = (0, rot, 0)
+    tube('fp_paString', [(-24 * s, -0.02, -8 * s), (0, -0.02, 1 * s), (24 * s, -0.02, -8 * s)], 0.0025, F('string', '#5b4a40'), G)
+    ball('fp_nail', F('nail', '#5b4a40'), (0, -0.01, 1 * s), 1.8 * s, G)
+    return G
+
 # what render_room.py makes: name -> (builder, kind, box (half width, height above / below the point) in paper units)
 CATALOG = {
     'bed': (bed, 'floor', (80, 60, 8)), 'cushion': (cushion, 'floor', (44, 30, 8)), 'rug': (rug, 'flat', (92, 20, 20)),
@@ -335,6 +541,9 @@ CATALOG = {
     'shelfL': (lambda at: shelf(at, 80), 'wall', (88, 4, 22)), 'shelfS': (lambda at: shelf(at, 48), 'wall', (56, 4, 22)),
     'clock': (clock, 'wall', (24, 8, 48)), 'tapestry': (tapestry, 'wall', (34, 14, 84)), 'frame': (frame, 'wall', (40, 6, 60)),
     'book': (book, 'small', (22, 46, 4)),
+    'driedflowers': (driedflowers, 'small', (24, 56, 4)), 'flowerbasket': (flowerbasket, 'floor', (44, 72, 8)),
+    'pinestring': (pinestring, 'wall', (44, 8, 40)), 'pinewreath': (pinewreath, 'wall', (34, 8, 64)),
+    'paintedpebbles': (paintedpebbles, 'small', (30, 22, 4)), 'pebbleart': (pebbleart, 'wall', (42, 6, 66)),
 }
 for st in ('0', '1', 'wake', 'wakeopen'): CATALOG['catbed_' + st] = (lambda at, st=st: catbed_cat(at, st), 'floor', (54, 70, 8))
 for k in (0, 1): CATALOG[f'sqnest_peek{k}'] = (lambda at, k=k: stump_peek(at, k), 'floor', (38, 56, 8))

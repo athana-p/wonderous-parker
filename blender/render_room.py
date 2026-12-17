@@ -93,6 +93,14 @@ if 'sample' in PARTS:
             G = build(at)
             if isinstance(where, int) and kind != 'flat':                    # the further rows a little smaller, as on screen: no — the camera does that
                 pass
+    for spec in [q for q in ARGS.get('add', '').split(',') if q]:          # add=name@x@where,… : more things to look at (where: a row, or w/s + height)
+        name, x, where = spec.split('@'); x = float(x)
+        if where[0] in 'ws': at = wall_at(x, int(where[1:])) + (Vector((0, -0.1, 0)) if where[0] == 's' else Vector())
+        else: at = floor_at(x, int(where))
+        furniture.CATALOG[name][0](at)
+    for skip in [q for q in ARGS.get('skip', '').split(',') if q]:
+        for o in list(bpy.data.objects):
+            if o.name.startswith('fu_' + skip): o.location.z -= 50
     if len(room.ROWS) > 3 and ARGS.get('furn', '1') == '1':                 # a deeper room: a few things in its new front rows too
         for name, x, row in ((('rug', 300, 4), ('lowtable', 300, 4), ('cushion', 440, 4), ('plant', 600, 3)) if LV == 3 else (('rug', 180, 4), ('cushion', 300, 4))):
             furniture.CATALOG[name][0](floor_at(x, row))

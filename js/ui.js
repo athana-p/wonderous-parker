@@ -282,6 +282,7 @@ function renderGifts(body) {
     grid.append(cell);
   }
   body.append(grid);
+  renderCraft(body);                                                   // what he makes from them (js/craft.js)
   body.append(el('h3', 'sub', T('ui.gifts.who')));
   const who = el('div', 'gifts visitors');
   for (const [v, id, pose, k] of [['sparrow', 'visitor.sparrow', 0, 1.5], ['cat', 'visitor.cat', 'sit', 0.5], ['squirrel', 'visitor.squirrel', 'nibble', 0.8]]) {

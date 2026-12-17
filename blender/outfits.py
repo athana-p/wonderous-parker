@@ -5,7 +5,7 @@
 # Patterns are painted (PIL) on a sheet wrapped round his body: u goes round it (0.5 = along his back, 0.75 = his right
 # side, the one facing the camera), v runs from his rump (0) to his chest (1).
 import bpy, math, os
-from mathutils import Vector
+from mathutils import Vector, Matrix
 from PIL import Image, ImageDraw
 import lib
 from lib import *
@@ -455,8 +455,54 @@ def held_card(P, T):
     return _adopt(G, P['head'], tuple(m + Vector((0, 0.012, -0.17 * k))), k, (math.radians(6), 0, math.pi))
 
 
+
+# ---------- made from his friends' gifts (js/craft.js, the user 2026-12-17): 20 feathers make a scarf, 40 a cape ----------
+FEATHER_COLS = [('#b8987a', '#7d6048'), ('#a8865f', '#6f5440'), ('#cdb394', '#8a6a4e'), ('#c2a27e', '#7d6048')]
+def feather(name, at, axis, flat, length, width, cols, parent):
+    """one sparrow feather: a soft long vane lying flat (its thin side along `flat`), a cream tip, the quill down its middle"""
+    Z = Vector(axis).normalized(); X = Z.cross(Vector(flat)).normalized(); Y = Z.cross(X)
+    rot = Matrix((X, Y, Z)).transposed().to_euler(); at = Vector(at); out = []
+    vane, bar = cols
+    out.append(prim('sphere', name, felt(f'fit_fe{vane}', vane, bar, sheen=0.9, bump=0.25, scale=300), tuple(at), (width, 0.005, length), rot, parent, segments=20, ring_count=12))
+    out.append(prim('sphere', name + 'T', felt('fit_feTip', '#e4d2b8', sheen=0.9, bump=0.2, scale=300), tuple(at + Z * length * 0.62), (width * 0.86, 0.0052, length * 0.42), rot, parent, segments=16, ring_count=10))
+    for k in (-0.3, 0.05, 0.4):                 # dark bars across it
+        out.append(prim('sphere', name + 'B', felt(f'fit_feBar{bar}', bar, sheen=0.6, bump=0.2), tuple(at + Z * length * k + Y * 0.001), (width * 0.85, 0.0053, length * 0.07), rot, parent, segments=12, ring_count=8))
+    out.append(tube(name + 'Q', [tuple(at - Z * length * 1.05), tuple(at + Z * length * 0.95)], 0.0025, felt('fit_feQuill', '#efe4d2', bump=0.05), parent))
+    return out
+def feather_ruff(P, n=18, off=0.022, length=0.1, width=0.048, flare=0.3, rows=2):
+    """a soft boa of feathers round his neck: rings of them lying back over his shoulders, the lower ring tucked under"""
+    body = body_of(P); out = []
+    for row in range(rows):
+        c = NC - NA * (0.05 + 0.06 * row)
+        for i, p in enumerate(around(body, c, NA, n, off - 0.006 * row, droop=0.05, start=row * math.pi / n)):
+            r = (p - c); r = (r - NA * r.dot(NA)).normalized()
+            ax = (r * flare - NA * (1 - flare)).normalized()
+            k = 0.9 + 0.2 * ((i * 7) % 3) / 2
+            out += feather('pk_fit_fe', p + ax * length * k * 0.7, ax, r, length * k, width, FEATHER_COLS[(i * 5 + row) % len(FEATHER_COLS)], P['pivot'])
+    return out
+def featherscarf(P, T):   # 20 feathers: a soft feather ruff round his neck, tied with a little red felt bead
+    out = feather_ruff(P, n=16, length=0.09, width=0.046, rows=1)
+    body = body_of(P); front = surf(body, NC - NA * 0.06, Vector((0, 0.45, -1)).normalized(), 0.05)
+    out.append(prim('sphere', 'pk_fit_feKnot', felt('fit_feKnot', '#d9583a', sheen=0.8, bump=0.2), tuple(front), (0.026,) * 3, parent=P['pivot'], segments=16, ring_count=10))
+    return out
+def feathercape(P, T):    # 40 feathers: a little cape of feathers in rows (painted), a fuller ruff, a feather tucked by his ear
+    def paint(d, w, h):
+        cols = ['#b8987a', '#a8865f', '#cdb394', '#c2a27e']
+        for j, y in enumerate(range(h + 60, -100, -58)):          # rows of rounded feather tips, from his rump up to his neck
+            for i, x in enumerate(range(-40 + (j % 2) * 38, w + 60, 76)):
+                col = cols[(i * 3 + j) % 4]
+                d.ellipse((x - 44, y - 120, x + 44, y + 14), fill=col, outline='#7d6048', width=3)
+                d.ellipse((x - 30, y - 34, x + 30, y + 10), fill='#dcc6a6')
+                d.line((x, y - 110, x, y + 6), fill='#efe4d2', width=3)
+    m = cloth('fit_feCape', png=sheet(f'{T}/fit_feCape.png', '#b8987a', paint), sheen=0.9, bump=0.3)
+    out = [coat(P, 'pk_fit_coat', m, hem=-0.02, cape=True)]
+    out += feather_ruff(P, n=20, off=0.026, length=0.11, width=0.05)
+    H = P['head']; at = head_pt(P, (0.9, -0.1, 0.5), 0.0); n = (at - Vector((0, 0, 0.04))).normalized()
+    out += feather('pk_fit_feEar', at + Vector((0.01, -0.02, 0.07)), Vector((0.45, -0.35, 1)), n, 0.09, 0.034, FEATHER_COLS[0], H)
+    return out
+
 FITS = dict(happi=happi, thai=thai, breton=breton, sweater=sweater, pharaoh=pharaoh, penguin=penguin, flower=flower_vest,
-            hanten=hanten, songkran=songkran, raincoat=raincoat, tiedye=tiedye, bluecloth=bluecloth, santa=santa, pack=travel_pack, ball=held_ball, card=held_card)
+            hanten=hanten, songkran=songkran, raincoat=raincoat, tiedye=tiedye, bluecloth=bluecloth, santa=santa, featherscarf=featherscarf, feathercape=feathercape, pack=travel_pack, ball=held_ball, card=held_card)
 EXTRA = ('pack', 'ball', 'card')         # not clothes: worn over them, no harness moved
 
 

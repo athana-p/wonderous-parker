@@ -24,7 +24,7 @@ sun = bpy.data.lights.new('sun', 'SUN'); sun.angle = math.radians(18); sun.energ
 so = bpy.data.objects.new('sun', sun); link(so)
 from mathutils import Vector
 so.rotation_euler = Vector((0.45, 0.55, -0.75)).to_track_quat('-Z', 'Y').to_euler()
-cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); link(cam); sc.camera = cam; cam.data.lens = 120
+cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); link(cam); sc.camera = cam; cam.data.lens = float(os.environ.get("LENS", 120))
 cam.location = (0, -6.3, 1.45); cam.rotation_euler = (math.radians(82), 0, 0)
 sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.cycles.samples = spp; sc.cycles.use_denoising = True
 sc.render.resolution_x = sc.render.resolution_y = 420; sc.render.filepath = out

@@ -28,6 +28,13 @@ const DECOR = {
   clock: { kind: 'wall', art: 'furn.clock', name: 'decor.clock', noFlip: true },
   tapestry: { kind: 'wall', art: 'furn.tapestry', name: 'decor.tapestry' },
   frame: { kind: 'wall', art: 'furn.frame', name: 'decor.frame', noFlip: true },     // r.pc = the postcard in it
+  // made from his friends' gifts (js/craft.js): the small ones only put away (no flip), the pebble picture would read backwards
+  driedflowers: { kind: 'small', art: 'furn.driedflowers', name: 'decor.driedflowers', noFlip: true },
+  flowerbasket: { kind: 'floor', art: 'furn.flowerbasket', name: 'decor.flowerbasket' },
+  pinestring: { kind: 'wall', art: 'furn.pinestring', name: 'decor.pinestring' },
+  pinewreath: { kind: 'wall', art: 'furn.pinewreath', name: 'decor.pinewreath' },
+  paintedpebbles: { kind: 'small', art: 'furn.paintedpebbles', name: 'decor.paintedpebbles', noFlip: true },
+  pebbleart: { kind: 'wall', art: 'furn.pebbleart', name: 'decor.pebbleart', noFlip: true },
 };
 const SHOP_FURN = ['rug', 'cushion', 'plant', 'floorlamp', 'lowtable', 'bookcase', 'clock', 'tapestry', 'frame'];
 const DECOR_START = { bed: 1, shelfL: 4, shelfS: 3 };          // what comes with the cabin
@@ -170,6 +177,7 @@ function decorEnsure() {
   for (const s of S.shelf) if (!S.decor.seen[s.id]) { S.decor.seen[s.id] = true; if (!placedCount('sv:' + s.id)) markFresh(autoPlaceSmall('sv:' + s.id)); }   // new souvenirs set themselves out
   if (S.furn.book && !S.decor.seen.book) { S.decor.seen.book = true; if (!placedCount('book')) markFresh(autoPlaceBook()); }                      // so does his book
   for (const id of ['sqnest', 'catbed', 'wardrobe']) if (S.furn[id] && !S.decor.seen[id]) { S.decor.seen[id] = true; if (!placedCount(id)) markFresh(autoPlaceFloor(id)); }   // and a visitor's new home, his wardrobe
+  craftPlace();                                                                                     // what he's made from the gifts (js/craft.js)
   if (back) toastText(T('decor.back'), 3500);
   writeSave(S);
 }
@@ -189,6 +197,9 @@ function findSpot(id, mid) {
   const g = roomGeom(), R = roomR(), d = decorDef(id), xs = [];
   for (let k = 0; k < 60; k++) xs.push(mid + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 14);
   const tries = d.kind === 'floor' ? (d.rows || [1, 0, 2]).flatMap(row => xs.map(x => ({ x, row }))) : [110, 90, 130, 70, 150, 170, 50, 190, 210, 230, 30].flatMap(yc => xs.map(x => ({ x, yc })));
+  // a wall thing: first somewhere no furniture stands in front of it (a picture behind the wardrobe can't be seen), then anywhere
+  const clear = r => d.kind !== 'wall' || !decorItems().some(o => decorDef(o.id).kind === 'floor' && !decorDef(o.id).flat && overlap(decorRect(r, g), decorRect(o, g), 4));
+  for (const p of tries) { const r = { uid: -1, id, ...p }; if (decorValid(r, g, R) && clear(r)) return decorAdd(id, p); }
   for (const p of tries) if (decorValid({ uid: -1, id, ...p }, g, R)) return decorAdd(id, p);
   return null;
 }
@@ -370,7 +381,7 @@ function renderTray() {
     c.width = c.height = sz * dpr; c.style.width = c.style.height = sz + 'px';
     const x = c.getContext('2d'), sp = sprite(isSmall(it.id) ? `souvenir.${it.id.slice(3)}|1` : d.key), k = Math.min(sz / sp.w, sz / sp.h) * 0.95 * dpr;
     x.drawImage(sp.img, (sz * dpr - sp.w * k) / 2, (sz * dpr - sp.h * k) / 2, sp.w * k, sp.h * k);
-    b.append(c, el('span', 'decor-name', T(d.name)));
+    b.append(pic3Into(c, [furnPic3(isSmall(it.id) ? 'sv_' + it.id.slice(3) : it.id)], { fit: 0.95 }), el('span', 'decor-name', T(d.name)));
     if (it.n > 1) b.append(el('span', 'decor-n', '×' + it.n));
     trayItemInput(b, it.id);
     box.append(b);

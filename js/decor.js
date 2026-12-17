@@ -14,7 +14,7 @@ const DECOR = {
   bed: { kind: 'floor', art: 'furn.bed', name: 'decor.bed' },
   shelfL: { kind: 'wall', art: 'furn.shelf.long', surf: [-74, 74], name: 'decor.shelfL' },
   shelfS: { kind: 'wall', art: 'furn.shelf.short', surf: [-42, 42], name: 'decor.shelfS' },
-  book: { kind: 'small', art: 'furn.book', name: 'book.title' },          // "Parker Sees the World" (comes with his first note)
+  book: { kind: 'small', art: 'furn.book', name: 'book.title', noFlip: true },          // "Parker Sees the World" (comes with his first note)
   sqnest: { kind: 'floor', art: 'furn.sqnest', name: 'decor.sqnest' },    // the visitors' homes (they come when one moves in)
   catbed: { kind: 'floor', art: 'furn.catbed', name: 'decor.catbed' },
   wardrobe: { kind: 'floor', art: 'furn.wardrobe', name: 'decor.wardrobe' },    // his wardrobe: comes with the first outfit you buy (dress-up)
@@ -40,7 +40,9 @@ const ROW_K = [0.94, 1, 1.06, 1.122, 1.183, 1.244], SMALL_GAP = 30, DECOR_LIFT =
 const DECO = { on: false, press: null, held: null, sel: null, snap: null, ptr: null };
 
 const isSmall = id => id.startsWith('sv:');
-const decorDef = id => isSmall(id) ? { kind: 'small', art: 'souvenir.' + id.slice(3), key: `souvenir.${id.slice(3)}|${SV_K}`, name: 'sv.' + id.slice(3), k: SV_K } : { ...DECOR[id], key: DECOR[id].art, k: 1 };
+// the little things (souvenirs, his book) only put away, no flip (the user, 2026-12-17: with two buttons over something that small
+// it was hard to pick it up and move it); one flipped before stays in the save but is drawn the right way round
+const decorDef = id => isSmall(id) ? { kind: 'small', art: 'souvenir.' + id.slice(3), key: `souvenir.${id.slice(3)}|${SV_K}`, name: 'sv.' + id.slice(3), k: SV_K, noFlip: true } : { ...DECOR[id], key: DECOR[id].art, k: 1 };
 const decorItems = () => (S.decor && S.decor.items) || [];
 const decorByUid = uid => decorItems().find(r => r.uid === uid);
 const placedCount = id => decorItems().filter(r => r.id === id).length;

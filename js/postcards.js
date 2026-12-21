@@ -1560,27 +1560,42 @@ function carousel(c, x, by, s) {
   c.restore();
 }
 function pinwheel(c, x, y, s, rot) { pp(c, slab([x, y], [x, y + 60 * s], 3), '#c8a070', 0.05); c.save(); c.translate(x, y); c.rotate(rot); for (let k = 0; k < 4; k++) { c.rotate(Math.PI / 2); pp(c, poly([[0, 0], [16 * s, -4 * s], [16 * s, -18 * s]]), ['#e2463c', '#f5c04a', '#3f8fd0', '#5fae5a'][k], 0.05); } pp(c, circ(0, 0, 3 * s), '#ffffff', 0); c.restore(); }
+function fairyCastle(c, x, by, s) {                                                                  // a fairytale castle of our own: pink walls, blue cone spires with pennants, lit windows
+  c.save(); c.translate(x, by); c.scale(s, s);
+  const wall = '#f4c8d8', wallD = '#e8aac0', cone = '#6a8ae0', coneD = '#5a74c8';
+  const tower = (tx, w, h, ch) => { pp(c, rectP(tx - w / 2, -h, w, h), wall, 0.18); clipped(c, rectP(tx - w / 2, -h, w, h), () => piece(c, rectP(tx + w * 0.15, -h, w * 0.35, h), wallD, { mul: 0.3 })); for (let k = 0; k < 4; k++) pp(c, rectP(tx - w / 2 - 3 + k * (w + 6) / 4, -h - 8, (w + 6) / 8, 8), wall, 0.05);
+    pp(c, poly([[tx - w / 2 - 6, -h - 6], [tx, -h - ch], [tx + w / 2 + 6, -h - 6]]), cone, 0.18); clipped(c, poly([[tx - w / 2 - 6, -h - 6], [tx, -h - ch], [tx + w / 2 + 6, -h - 6]]), () => piece(c, poly([[tx, -h - ch], [tx + w / 2 + 6, -h - 6], [tx + 4, -h - 6]]), coneD, { mul: 0.3 }));
+    pp(c, slab([tx, -h - ch], [tx, -h - ch - 18], 1.6), '#8a6a4a', 0); pp(c, poly([[tx, -h - ch - 18], [tx + 16, -h - ch - 13], [tx, -h - ch - 8]]), ['#f5c04a', '#e2465a', '#5fbf8a'][Math.abs(tx) % 3], 0);
+    glow(c, tx, -h * 0.6, 14, '255,220,150', 0.6); const wn = new Path2D(); wn.moveTo(tx - 6, -h * 0.5); wn.lineTo(tx - 6, -h * 0.62); wn.arc(tx, -h * 0.62, 6, Math.PI, 0); wn.lineTo(tx + 6, -h * 0.5); wn.closePath(); pp(c, wn, '#ffe2a0', 0); };
+  pp(c, rectP(-150, -120, 300, 120), wall, 0.2); for (let k = 0; k < 12; k++) pp(c, rectP(-150 + k * 25, -130, 13, 10), wall, 0.05);
+  const gate = new Path2D(); gate.moveTo(-30, 0); gate.lineTo(-30, -50); gate.arc(0, -50, 30, Math.PI, 0); gate.lineTo(30, 0); gate.closePath(); pp(c, gate, '#7a4a6a', 0.1); glow(c, 0, -40, 40, '255,210,150', 0.4);
+  for (const [tx, w, h, ch] of [[-150, 44, 170, 70], [150, 44, 170, 70], [-80, 40, 230, 80], [80, 40, 230, 80], [0, 60, 300, 110]]) tower(tx, w, h, ch);
+  c.restore();
+}
+function crownOn(c) { c.save(); c.translate(-2, -70); c.rotate(-0.18); const p = poly([[-26, 6], [-28, -20], [-14, -6], [0, -26], [14, -6], [28, -20], [26, 6]]); pp(c, p, '#f5c04a', 0.18); piece(c, rectP(-26, -2, 52, 6), '#e0a030', { mul: 0.3 }); for (const [dx, col] of [[-14, '#e2465a'], [0, '#5a8ae0'], [14, '#5fbf8a']]) pp(c, circ(dx, 1, 3.2), col, 0); for (const [dx, dy] of [[-28, -22], [0, -28], [28, -22]]) pp(c, circ(dx, dy, 3), '#fff4c8', 0); c.restore(); }
 function pcChildren(c, W, H) {
-  skyBands(c, W, ['#8cc8f0', '#9ed0f0', '#b2daf0', '#c8e4f0', '#e0eeec'], 40, 220, 3700);
-  for (const [x, y, w] of [[160, 70, 90], [700, 90, 110]]) for (let k = 0; k < 4; k++) pp(c, ell(x + (k - 1.5) * w * 0.45, y - (k % 2) * 10, w * 0.4, 16), '#ffffff', 0.04);
-  tieredPagoda(c, 140, 330, 0.7, '#c23a32', '#f5c04a');                                               // Tivoli's own Chinese pagoda
-  for (const [x, h] of [[30, 120], [260, 100], [870, 130], [770, 100]]) { pp(c, rectP(x - 4, 340 - h * 0.3, 8, h * 0.3), '#5a4434', 0.1); tornPiece(c, ellipsePts(x, 340 - h * 0.65, h * 0.3, h * 0.38, 24), '#5f9a52', { amp: 3, seed: 3701 + x, rimCol: '#8ac07a', shadow: 0.15 }); }
-  strip(c, -20, W + 20, x => 340 + 4 * fbm1(x / 90, 3702), H, '#8ac06a', { seed: 3702, rimCol: '#b8e08a', shadow: 0.18 });
-  carousel(c, 520, 420, 1.0);
-  bunting(c, -20, 300, 120, 30, ['#e2463c', '#f5c04a', '#3f8fd0', '#5fae5a', '#f58cbf'], 3703); bunting(c, 700, 920, 110, 24, ['#f58cbf', '#3f8fd0', '#f5c04a', '#e2463c'], 3704);
-  piece(c, rectP(-20, 440, W + 40, 200), '#e6d8b8', { mul: 0.4 }); pp(c, rectP(-20, 436, W + 40, 6), '#d0c09a', 0.1);
+  skyBands(c, W, ['#2e2a6a', '#4a3a86', '#7a4a9a', '#b860a0', '#f08aa0', '#f8b8a0'], 40, 250, 3700);
+  const rs = rng(3706); for (let k = 0; k < 40; k++) { c.fillStyle = `rgba(255,248,226,${0.3 + rs() * 0.5})`; c.beginPath(); c.arc(rs() * W, rs() * 160, 0.6 + rs(), 0, TAU); c.fill(); }
+  firework(c, 160, 110, 60, '255,200,230', 3707); firework(c, 800, 90, 70, '200,230,255', 3708); firework(c, 470, 70, 44, '255,236,160', 3709); firework(c, 260, 200, 38, '190,255,200', 3710);
+  fairyCastle(c, 610, 362, 0.78);
+  for (const [x, h] of [[40, 110], [300, 90], [420, 100], [890, 120]]) { pp(c, rectP(x - 4, 360 - h * 0.3, 8, h * 0.3), '#4a3a4a', 0.1); tornPiece(c, ellipsePts(x, 360 - h * 0.65, h * 0.3, h * 0.38, 24), '#3a5a5a', { amp: 3, seed: 3701 + x, rimCol: '#5a7a7a', shadow: 0.15 }); for (let k = 0; k < 6; k++) glow(c, x + (rs() - 0.5) * h * 0.5, 360 - h * 0.65 + (rs() - 0.5) * h * 0.5, 6, '255,230,150', 0.9); }   // trees strung with fairy lights
+  strip(c, -20, W + 20, x => 360 + 4 * fbm1(x / 90, 3702), H, '#5a8a6a', { seed: 3702, rimCol: '#7aa88a', shadow: 0.18 });
+  carousel(c, 150, 450, 0.6); for (let k = 0; k < 15; k++) glow(c, 150 - 102 + k * 14.5, 450 - 108, 6, '255,230,150', 0.6);
+  // a balloon stand on the right
+  pp(c, rectP(800, 390, 80, 64), '#f4eee6', 0.15); clipped(c, rectP(800, 390, 80, 64), () => { for (let k = 0; k < 5; k++) piece(c, rectP(800 + k * 16, 390, 8, 64), '#e2465a', { mul: 0.35 }); }); pp(c, rectP(792, 384, 96, 8), '#c23a32', 0.1);
+  for (const [dx, dy, col] of [[0, 0, '#f5c04a'], [24, -14, '#5a8ae0'], [-22, -16, '#e2465a'], [10, -38, '#5fbf8a'], [-8, -36, '#f58cbf'], [34, -40, '#c88ad8']]) balloon(c, 840 + dx, 316 + dy, 14, col, 840, 386);
+  piece(c, rectP(-20, 456, W + 40, 200), '#e6d8c8', { mul: 0.4 }); pp(c, rectP(-20, 452, W + 40, 6), '#d0c0b0', 0.1);
+  bunting(c, -20, 920, 20, 26, ['#e2463c', '#f5c04a', '#5a8ae0', '#5fbf8a', '#f58cbf'], 3703);
+  confetti(c, 0, 0, W, 300, 40, 3711);
 }
 function pcChildrenFront(c, W, H, res) {
   pcChildren(c, W, H);
-  for (const [x, s, r] of [[110, 1.1, 0.3], [180, 0.9, 1.1], [800, 1.0, 0.7]]) pinwheel(c, x, 520, s, r);
-  for (const [x, y, col] of [[350, 300, '#e2463c'], [400, 260, '#f5c04a'], [450, 300, '#3f8fd0']]) balloon(c, x, y, 22, col, 430, 520);   // three balloons tied to his bag
-  pcParker(c, res, BOX_LIE, 1.25, p => drawLieB(p, 'happy', { headRot: -0.1 }), 400, 598);
-  // the ice cream between his paws, a blob on his nose
-  const ix = 600, iy = 596; pp(c, poly([[ix, iy], [ix - 20, iy - 50], [ix + 20, iy - 50]]), '#e2b070', 0.12); clipped(c, poly([[ix, iy], [ix - 20, iy - 50], [ix + 20, iy - 50]]), () => { for (let k = 0; k < 5; k++) piece(c, slab([ix - 20 + k * 9, iy - 50], [ix + k * 4 - 6, iy], 1.2), '#c89050', { mul: 0.3 }); });
-  for (const [dx, dy, col] of [[-10, 0, '#f8c8d8'], [10, -2, '#fbf2d8'], [0, -18, '#c89a6a']]) pp(c, circ(ix + dx, iy - 58 + dy, 14), col, 0.1);
-  pp(c, circ(ix + 4, iy - 84, 5), '#e2465a', 0);
-  pp(c, ell(514, 518, 8, 5.5), '#f8c8d8', 0.06);   // a blob on his nose                                                     // on his nose
-  vignette(c, W, H, '130,150,170', 0.45, 1.05);
+  for (const [x, s, r] of [[110, 1.1, 0.3], [190, 0.9, 1.1], [820, 1.0, 0.7]]) pinwheel(c, x, 530, s, r);
+  // a big bunch of balloons lifting him off his feet: his shadow stays on the ground below
+  pp(c, ell(400, 594, 80, 9), 'rgba(60,40,60,0.2)', 0);
+  for (const [x, y, col] of [[310, 130, '#e2465a'], [370, 100, '#f5c04a'], [430, 120, '#5a8ae0'], [490, 150, '#5fbf8a'], [350, 170, '#f58cbf'], [410, 160, '#c88ad8'], [470, 200, '#f5a03a']]) balloon(c, x, y, 30, col, 400, 390);
+  pcParker(c, res, BOX_SIT, 0.9, p => drawSitB(p, 'stars', 0.3, { pack: true, paws: 'up', headRot: -0.22, headDy: -6, hat: crownOn }), 400, 552);
+  vignette(c, W, H, '90,60,120', 0.42, 1.0);
 }
 
 // ---- Halloween: a New England town at dusk, jack-o'-lanterns; he's a little ghost in a sheet ----

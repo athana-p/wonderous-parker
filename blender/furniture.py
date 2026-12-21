@@ -533,11 +533,63 @@ def pebbleart(at, scene='friends'):
     return G
 
 # what render_room.py makes: name -> (builder, kind, box (half width, height above / below the point) in paper units)
+
+# ---- the fireplace (the user's wish, 2026-12-21: a fireplace for his room; it burns in winter) ----
+# red felt bricks, a cream stone mantel shelf (small things stand on it: 104 units up), a dark firebox with logs and embers,
+# a hearth stone in front. The flames are the yard fire's (blender/warmth.py flame0-5): the page plays them in the firebox.
+FIREBOX = (0, 10, 46, 40)                                # the firebox opening: middle x, bottom, width, height (units)
+def fireplace(at):
+    G = _g('fireplace', at); s = U; D = 0.32; r = random.Random(41)
+    mortar = F('fpMortar', '#e8d8c6', sheen=0.5)
+    box('fpBody', mortar, (0, 0, 50 * s), (92 * s, D, 100 * s), G, bevel=0.01)
+    bx, bb, bw, bh = FIREBOX
+    for row in range(12):                                     # bricks, a row at a time, the opening left clear
+        z = 4 + row * 8.2; off = 0 if row % 2 else 7
+        x = -46 + off - 14
+        while x < 46:
+            x0, x1 = max(x, -45.5), min(x + 13, 45.5)
+            inside = z + 7 > bb and z < bb + bh + bw / 6 + 2 and x1 > bx - bw / 2 - 2 and x0 < bx + bw / 2 + 2
+            if x1 - x0 > 3 and not inside:
+                col = r.choice(['#c8664a', '#bf5c42', '#d07452', '#b8563e'])
+                box('fpBrick', F('brick' + col, col, sheen=0.6, bump=0.5), ((x0 + x1) / 2 * s, -D / 2 - 0.006, (z + 3.5) * s), ((x1 - x0) * s, 0.02, 7 * s), G, bevel=0.004)
+            x += 14
+    # the firebox: a rounded-top opening, dark and sooty inside, a stone arch around it
+    box('fpBox', F('fpSoot', '#2a2024', sheen=0.2), (bx * s, -D / 2 - 0.006, (bb + bh / 2) * s), (bw * s, 0.01, bh * s), G, bevel=0.0)
+    prim('cyl', 'fp_fpBoxTop', F('fpSoot', '#2a2024', sheen=0.2), (bx * s, -D / 2 - 0.006, (bb + bh) * s), (bw / 2 * s, bw / 6 * s, 0.005), (math.pi / 2, 0, 0), G, vertices=32)
+    stone = F('fpStone', '#efe4d2', '#e6d8c2', sheen=0.7, bump=0.5)
+    for sx in (-1, 1): box('fpJamb', stone, ((bx + sx * (bw / 2 + 3)) * s, -D / 2 - 0.016, (bb + bh / 2) * s), (6 * s, 0.03, (bh + 2) * s), G, bevel=0.006)
+    arch = [((bx + math.cos(a) * (bw / 2 + 3)) * s, -D / 2 - 0.02, (bb + bh + math.sin(a) * (bw / 6 + 3)) * s) for a in [k / 12 * math.pi for k in range(13)]]
+    tube('fp_fpArch', arch, 3 * s, stone, G)
+    # logs and embers in it
+    bark = F('fpBark', '#7a4e30', '#6a4228', sheen=0.6, bump=0.6); end = F('fpEnd', '#d9b07a', sheen=0.5)
+    for (x, z, rz, L) in ((-4, bb + 5, 0.12, 34), (5, bb + 5, -0.1, 32), (0, bb + 11, 0.02, 28)):
+        prim('cyl', 'fp_fpLog', bark, (x * s, -D / 2 - 0.03, z * s), (3.6 * s, 3.6 * s, L / 2 * s), (0, math.pi / 2, rz), G, vertices=20, bevel=0.006)
+        for sd in (-1, 1): prim('cyl', 'fp_fpLogEnd', end, ((x + sd * L / 2 * math.cos(rz)) * s, -D / 2 - 0.03, (z - sd * L / 2 * math.sin(rz)) * s), (3.2 * s, 3.2 * s, 0.3 * s), (0, math.pi / 2, rz), G, vertices=20)
+    for i, x in enumerate((-14, -6, 2, 9, 15)):
+        prim('sphere', 'fp_fpEmber', F('fpEmb' + str(i % 2), '#ff7a2a' if i % 2 else '#ffb84a', sheen=0.3, emit=3.0), (x * s, -D / 2 - 0.055, (bb + 2) * s), (3 * s, 2.4 * s, 1.6 * s), parent=G, segments=12, ring_count=8)
+    # the mantel shelf and the hearth stone
+    box('fpMantel', Wd('fpMantel', '#a8703f', '#96643a', 7, 'X'), (0, -0.02, 101 * s), (104 * s, D + 0.06, 6 * s), G, bevel=0.008)
+    for sx in (-1, 1): box('fpCorbel', Wd('fpMantel', '#a8703f', '#96643a', 7, 'X'), (sx * 40 * s, -D / 2 - 0.02, 95 * s), (6 * s, 0.05, 8 * s), G, bevel=0.006)
+    box('fpHearth', stone, (0, -0.08, 2 * s), (104 * s, D + 0.16, 4 * s), G, bevel=0.008)
+    return G
+
+
+def fpstocking(at):
+    """a red felt stocking with a white cuff and a little gift peeping out, hung from the mantel at Christmas (at = its hook)"""
+    G = _g('fpstocking', at); s = UW
+    red = F('fpstRed', '#c8322e', '#b82a28', sheen=0.8); wh = F('fpstCuff', '#fbf8f3', sheen=1.0, bump=0.8, scale=200)
+    blobs('fpstLeg', red, [('ell', (0, 0, -16 * s), (6 * s, 4 * s, 11 * s)), ('ell', (4 * s, 0, -26 * s), (9 * s, 4.4 * s, 4.6 * s))], G, res=0.006)
+    prim('cyl', 'fp_fpstCuff', wh, (0, 0, -4 * s), (7 * s, 5 * s, 3 * s), parent=G, vertices=24, bevel=0.004)
+    box('fpstGift', F('fpstGift', '#4f7fc4', sheen=0.6), (-1 * s, 0.004, 1 * s), (5 * s, 4 * s, 5 * s), G, (0, 0.2, 0.3), bevel=0.003)
+    tube('fp_fpstLoop', [(0, 0, -1 * s), (0, 0, 2 * s)], 0.6 * s, F('fpstRed', '#c8322e', '#b82a28', sheen=0.8), G)
+    return G
+
 CATALOG = {
     'bed': (bed, 'floor', (80, 60, 8)), 'cushion': (cushion, 'floor', (44, 30, 8)), 'rug': (rug, 'flat', (92, 20, 20)),
     'plant': (plant, 'floor', (48, 116, 8)), 'floorlamp': (floorlamp, 'floor', (28, 152, 8)), 'lowtable': (lowtable, 'floor', (48, 40, 8)),
     'bookcase': (bookcase, 'floor', (36, 120, 8)), 'wardrobe': (wardrobe, 'floor', (42, 150, 8)), 'sqnest': (stump, 'floor', (38, 56, 8)),
     'catbed': (catbed, 'floor', (50, 36, 8)),
+    'fireplace': (fireplace, 'floor', (56, 108, 10)), 'fpstocking': (fpstocking, 'wall', (12, 4, 32)),
     'shelfL': (lambda at: shelf(at, 80), 'wall', (88, 4, 22)), 'shelfS': (lambda at: shelf(at, 48), 'wall', (56, 4, 22)),
     'clock': (clock, 'wall', (24, 8, 48)), 'tapestry': (tapestry, 'wall', (34, 14, 84)), 'frame': (frame, 'wall', (40, 6, 60)),
     'book': (book, 'small', (22, 46, 4)),

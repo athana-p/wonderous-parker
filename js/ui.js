@@ -102,7 +102,7 @@ function renderFurnShop(body) {
     }
     body.append(list);
   };
-  sec('furn.sec.floor', ['rug', 'cushion', 'plant', 'floorlamp', 'lowtable', 'bookcase']);
+  sec('furn.sec.floor', ['rug', 'cushion', 'plant', 'floorlamp', 'lowtable', 'bookcase', 'fireplace']);
   sec('furn.sec.wall', ['clock', 'tapestry', 'shelfS', 'frame']);
   for (const kind of ['wall', 'floor']) {
     body.append(el('h3', 'shop-sec', T('furn.sec.' + kind + 'look'))); const list = el('div', 'items');

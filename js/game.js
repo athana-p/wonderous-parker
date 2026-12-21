@@ -55,6 +55,7 @@ function clearOfThings(x, d, self) {
   if (near(GIFTBOX.x, GIFTBOX.d, 44)) return false;
   if (S.snowman && !S.snowman.twig && near(S.snowman.x, S.snowman.d, 60)) return false;
   const ns = noteYardSpot(); if (ns && near(ns.x, ns.d, 38)) return false;
+  if (nearFire3(x, d)) return false;                                  // (the fire bowl in winter)
   for (const k in (S.dishes || {})) { const q = S.dishes[k]; if (q && q !== self && near(q.x, q.d, 40)) return false; }
   return true;
 }
@@ -154,6 +155,7 @@ function pickNext() {
     for (const k in w) w[k] *= rule.calm;
     for (const k in rule.add) if (k !== 'sunbathe' || tod === 'morning' || tod === 'day') w[k] = rule.add[k];
   }
+  if (!asleep && !company && yardFire()) w.warm = (HABITS.warm.yard[tod] || 0) * (WX.kind === 'snow' ? 1.5 : 1);      // over to the fire bowl (js/warmth.js)
   if (!asleep && !company) { const sk = snackToSneak(); if (sk) return sneakSnack(sk); }   // a snack put out while he was away: he gets there first
   if (!(P.want && S.toys.includes(P.want)) && !asleep && sealPick()) return;          // frozen in new clothes (a toy you pick still gets him going)
   if (!asleep && canStrut()) w.strut = 0.35;
@@ -162,6 +164,7 @@ function pickNext() {
   if (HABITS.toys[k] || k === 'eat') P.restUntil = TT + rand(HABITS.restAfterPlay);      // a game: then a rest
   if (k === 'chat') return chatSay() || setMode('sit', rand(HABITS.duration.sit));
   if (k === 'ask') return ideaAsk() || setMode('sit', rand(HABITS.duration.sit));
+  if (k === 'warm') return warmUp();
   if (k === 'sneeze') return sneeze();
   if (k === 'gaze') return skyGaze();
   if (k === 'sidelie') return sideLie();
@@ -635,7 +638,7 @@ function drawFX() {
 function sleepZ() {
   if (!P.present || (!/sleep|nap|inhouse/.test(P.mode) && !dozing()) || (P.mode === 'inhouse' && TT < (P.data.peekUntil || 0))) return;
   const k = Math.floor(TT / 2.2);
-  if (k !== P.lastZ) { P.lastZ = k; const h = P.mode !== 'inhouse' && anchor3('head'), [x, y] = h ? [h[0] - 26 * P.face, h[1] + 22] : parkerCenter(); fx({ type: 'spr', key: 'fx.z', x: x + 30 * P.face, y: y - 26, vx: 6 * P.face, vy: -14, sway: k, life: 2.6, rot: -0.15 }); }   // from the top of his head
+  if (k !== P.lastZ) { P.lastZ = k; const h = !P.inRoom && P.mode !== 'inhouse' && anchor3('head'), [x, y] = h ? [h[0] - 26 * P.face, h[1] + 22] : P.inRoom ? roomParkerCenter() : parkerCenter(); fx({ type: 'spr', key: 'fx.z', x: x + 30 * P.face, y: y - 26, vx: 6 * P.face, vy: -14, sway: k, life: 2.6, rot: -0.15 }); }   // from the top of his head
 }
 
 // ---------- render ----------
@@ -672,6 +675,7 @@ function drawScene() {
   for (const k in S.dishes) if (S.dishes[k]) items.push({ d: S.dishes[k].d, dish: k });
   if (MOVEIN.on && MOVEIN.phase !== 'bring') items.push({ d: MOVEIN.d, mig: true });
   festItems(items);                               // a festival's tree, stocking, confetti cannon (js/fest3d.js)
+  fireItems(items);                               // the fire bowl in winter (js/warmth.js)
   items.sort((a, b) => b.d - a.d);
   const now = Clock.now();
   for (const it of items) {
@@ -679,6 +683,7 @@ function drawScene() {
     if (it.mig) { drawMoveInGift(); continue; }
     if (it.sparrow) { drawVisitor(); continue; }
     if (it.fest) { drawFestItem(ctx, it.fest); continue; }
+    if (it.fire) { drawFire3(ctx); continue; }
     if (it.dish) { const q = S.dishes[it.dish]; if (!drawProp3(ctx, 'dish_' + it.dish, q.x, q.d, { k: DISH3_K })) drawSprite(sprite('prop.dish|' + it.dish), q.x, Y(q.d), { scale: depthScale(q.d) }); continue; }
     if (it.g) {
       const g = it.g, s = depthScale(g.d), tw = 0.5 + 0.5 * Math.sin(TT * 1.6 + g.id);
@@ -870,7 +875,7 @@ function boot() {
     Clock.tick(dt);
     if (TT > todAt) { todAt = TT + 1; worldTick(); wxCheck(); }
     if (TT > saveAt) { saveAt = TT + 15; writeSave(S); }
-    roomTick(); checkRub(); updateParker(dt); stage3dCamera(dt); if (PV.mode) drawPaperView(); updateBall(dt); updateVisitor(dt); updateBubbles(dt); updateYarn(dt); updateKite(dt); updateSprinkler(dt); updateChase(dt); festTick(dt); surpriseTick(dt); ideasTick(); craftTick(); updateWeather(dt, WX, V.H, TT); parkerExtras(); catPlayTick(); sayTick(); noteTick(); homeTick(); sealTick(); sleepZ(); updateFX(dt); drawScene();
+    roomTick(); checkRub(); updateParker(dt); stage3dCamera(dt); if (PV.mode) drawPaperView(); updateBall(dt); updateVisitor(dt); updateBubbles(dt); updateYarn(dt); updateKite(dt); updateSprinkler(dt); updateChase(dt); festTick(dt); surpriseTick(dt); ideasTick(); craftTick(); warmTick(dt); updateWeather(dt, WX, V.H, TT); parkerExtras(); catPlayTick(); sayTick(); noteTick(); homeTick(); sealTick(); sleepZ(); updateFX(dt); drawScene();
     if (!window.READY) window.READY = true;
     requestAnimationFrame(loop);
   };

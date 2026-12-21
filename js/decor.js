@@ -25,6 +25,7 @@ const DECOR = {
   floorlamp: { kind: 'floor', art: 'furn.floorlamp', name: 'decor.floorlamp', glow: 120 },
   lowtable: { kind: 'floor', art: 'furn.lowtable', name: 'decor.lowtable', surf: [-36, 36], top: 33 },
   bookcase: { kind: 'floor', art: 'furn.bookcase', name: 'decor.bookcase', surf: [-26, 26], top: 112 },
+  fireplace: { kind: 'floor', art: 'furn.fireplace', name: 'decor.fireplace', surf: [-44, 44], top: 104, noFlip: true, rows: [0, 1], back: true },   // burns in winter (js/warmth.js)
   clock: { kind: 'wall', art: 'furn.clock', name: 'decor.clock', noFlip: true },
   tapestry: { kind: 'wall', art: 'furn.tapestry', name: 'decor.tapestry' },
   frame: { kind: 'wall', art: 'furn.frame', name: 'decor.frame', noFlip: true },     // r.pc = the postcard in it
@@ -36,7 +37,7 @@ const DECOR = {
   paintedpebbles: { kind: 'small', art: 'furn.paintedpebbles', name: 'decor.paintedpebbles', noFlip: true },
   pebbleart: { kind: 'wall', art: 'furn.pebbleart', name: 'decor.pebbleart', noFlip: true },
 };
-const SHOP_FURN = ['rug', 'cushion', 'plant', 'floorlamp', 'lowtable', 'bookcase', 'clock', 'tapestry', 'frame'];
+const SHOP_FURN = ['rug', 'cushion', 'plant', 'floorlamp', 'lowtable', 'bookcase', 'fireplace', 'clock', 'tapestry', 'frame'];
 const DECOR_START = { bed: 1, shelfL: 4, shelfS: 3 };          // what comes with the cabin
 // each house's own arrangement (yc = height of a wall thing's top below the ceiling)
 const DECOR_DEFAULT = {
@@ -162,8 +163,9 @@ function autoPlaceFloor(id) {
   const g = roomGeom(), R = roomR(), mid = R.w / 2, flat = DECOR[id].flat;
   const offRug = (x, row) => flat || (!decorItems().some(r => r.id === 'rug' && r.row === row && Math.abs(r.x - x) < 130)       // (stage 6) keep the middle of a rug free for him to roll on,
     && !(row === 0 && R.windows.some(w => Math.abs(w.x - x) < 90)));                                                             // and the floor under the windows free for him to look out — if there's room elsewhere
+  const hidden = (x, row) => DECOR[id].back && decorItems().some(o => decorDef(o.id).kind === 'floor' && !decorDef(o.id).flat && o.row > row && overlap(decorRect({ uid: -1, id, x, row }, g), decorRect(o, g), 4));   // (a fireplace: not behind the bed)
   const all = [...Array(roomRows()).keys()], rowsFor = DECOR[id].rows ? [...DECOR[id].rows, ...all.filter(i => i > 2)] : all;     // (the big house's three new front rows come after a thing's own favourites)
-  for (const row of rowsFor) for (const pass of [0, 1]) for (let d = 0; d < R.w / 2; d += 12) for (const x of d ? [mid + d, mid - d] : [mid]) if ((pass || offRug(x, row)) && decorValid({ uid: -1, id, x, row }, g, R)) return decorAdd(id, { x, row });
+  for (const row of rowsFor) for (const pass of [0, 1]) for (let d = 0; d < R.w / 2; d += 12) for (const x of d ? [mid + d, mid - d] : [mid]) if ((pass || (offRug(x, row) && !hidden(x, row))) && decorValid({ uid: -1, id, x, row }, g, R)) return decorAdd(id, { x, row });
   return null;
 }
 function decorEnsure() {
@@ -198,7 +200,8 @@ function findSpot(id, mid) {
   for (let k = 0; k < 60; k++) xs.push(mid + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 14);
   const tries = d.kind === 'floor' ? (d.rows || [1, 0, 2]).flatMap(row => xs.map(x => ({ x, row }))) : [110, 90, 130, 70, 150, 170, 50, 190, 210, 230, 30].flatMap(yc => xs.map(x => ({ x, yc })));
   // a wall thing: first somewhere no furniture stands in front of it (a picture behind the wardrobe can't be seen), then anywhere
-  const clear = r => d.kind !== 'wall' || !decorItems().some(o => decorDef(o.id).kind === 'floor' && !decorDef(o.id).flat && overlap(decorRect(r, g), decorRect(o, g), 4));
+  const clear = r => d.kind === 'wall' ? !decorItems().some(o => decorDef(o.id).kind === 'floor' && !decorDef(o.id).flat && overlap(decorRect(r, g), decorRect(o, g), 4))
+    : !d.back || !decorItems().some(o => decorDef(o.id).kind === 'floor' && !decorDef(o.id).flat && o.row > r.row && overlap(decorRect(r, g), decorRect(o, g), 4));   // (a fireplace: not hidden behind the bed)
   for (const p of tries) { const r = { uid: -1, id, ...p }; if (decorValid(r, g, R) && clear(r)) return decorAdd(id, p); }
   for (const p of tries) if (decorValid({ uid: -1, id, ...p }, g, R)) return decorAdd(id, p);
   return null;
@@ -216,6 +219,7 @@ function drawDecorScene(g, R, drawParker) {
     if (isSmall(r.id)) { const s = S.shelf.find(q => 'sv:' + q.id === r.id); if (s && s.isNew) ART.draw('fx.glow', ctx, a[0], a[1] - 16, 30, '255,236,170', 0.5 + 0.15 * Math.sin(TT * 2)); }
     if (!drawFurn3(r, a, sn, wig)) drawSprite(sprite(decorKey(r)), a[0], a[1], { sx: r.f && !d.noFlip ? -1 : 1, scale: a[2] * sn, rot: wig, shA: d.flat ? 0.12 : d.kind === 'wall' ? 0.25 : 0.2 });     // (the rendered one: js/room3d.js)
     if (r.id === 'catbed' || r.id === 'sqnest') drawHomeOverlay(r, a);           // who lives in it (js/homes.js)
+    if (r.id === 'fireplace' && !wig) { drawFireplaceFire(r, a, sn); drawFireplaceStocking(r, a, sn); }      // its fire in winter, a stocking at Christmas (js/warmth.js)
     if (r.id === 'clock' && !wig) ART.draw('live.clockHands', ctx, a[0] + CLOCK_C[0] * a[2] * sn, a[1] + CLOCK_C[1] * a[2] * sn, a[2] * sn, new Date(Clock.now()));      // the real time
     if (DECO.on && DECO.sel === r) { const rc = decorRect(r, g, a); ctx.save(); ctx.setLineDash([4, 3]); ctx.strokeStyle = 'rgba(255,250,235,0.95)'; ctx.lineWidth = 1.6; ctx.strokeRect(rc[0] - 3, rc[1] - 3, rc[2] - rc[0] + 6, rc[3] - rc[1] + 6); ctx.restore(); }
     for (const o of items) if (o.surf === 'on:' + r.uid) put(o);          // what sits on it
@@ -224,6 +228,7 @@ function drawDecorScene(g, R, drawParker) {
   for (const r of items) if ((r.surf || '').startsWith('sill:')) put(r);
   const sp = P.inRoom && P.present && roomSpot(), prow = P.inRoom && P.present ? (sp ? sp.row : Math.min(2, Math.floor(roomRowF() + 1e-6))) : -1;
   for (let row = 0; row < roomRows(); row++) for (const r of items) if (decorDef(r.id).flat && r.row === row) put(r);     // rugs lie under everything
+  drawFireplaceGlow(g);                                                         // firelight on the floor (js/warmth.js)
   for (let row = 0; row < roomRows(); row++) {
     for (const r of items.filter(o => decorDef(o.id).kind === 'floor' && !decorDef(o.id).flat && o.row === row).sort((a, b) => a.x - b.x)) put(r);
     for (const r of items) if (r.surf === 'row:' + row) put(r);

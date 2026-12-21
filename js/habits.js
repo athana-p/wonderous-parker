@@ -75,6 +75,7 @@ const HABITS = {
     fog:   { add: { fogsniff: 4.5 }, calm: 0.4 },              // wanders slowly, sniffing
     cloudy: { add: {}, calm: 1 },
   },
+  warm: { yard: { morning: 0.9, day: 0.6, dusk: 1.4, evening: 1.4, night: 1.4 }, room: 1.6, time: [14, 26] },   // lying by the fire in winter (js/warmth.js): how often, how long
   wxTime: { shelter: [10, 20], wet: [2.5, 4], shakeOff: 1.3, sunnap: [10, 18], sunbelly: 4.5, chase: [2.4, 3.4], snap: 2.6, flat: [14, 24] },
   slowSpeed: 24,                       // walking in the fog
   chaseSpeed: 108,                     // after a blown leaf

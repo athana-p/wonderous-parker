@@ -11,14 +11,23 @@ const FESTIVALS = [
   { id: 'christmas', every: ['12-25'] },
   { id: 'newyear', every: ['01-01'] },
   { id: 'cny', dates: { 2027: ['2027-02-06'], 2028: ['2028-01-26'], 2029: ['2029-02-13'], 2030: ['2030-02-03'] } },
+  // around the world, round 3 (2026-12-21). Holi = the day after the Phalguna full moon's evening, Diwali = the Kartika new moon's evening (India time), checked against the moon
+  { id: 'valentine', every: ['02-14'] },
   // the Chinese year, round 2 (2026-12-21). Lunar dates converted with the lunardate tables; Qingming like Dongzhi, from the sun (15°)
   { id: 'yuanxiao', dates: { 2027: ['2027-02-20'], 2028: ['2028-02-09'], 2029: ['2029-02-27'], 2030: ['2030-02-17'] } },
+  { id: 'holi', dates: { 2027: ['2027-03-22'], 2028: ['2028-03-11'], 2029: ['2029-03-01'], 2030: ['2030-03-20'] } },
+  { id: 'easter', dates: { 2027: ['2027-03-28'], 2028: ['2028-04-16'], 2029: ['2029-04-01'], 2030: ['2030-04-21'] } },
+  { id: 'aprilfools', every: ['04-01'] },
   { id: 'qingming', dates: { 2027: ['2027-04-05'], 2028: ['2028-04-04'], 2029: ['2029-04-04'], 2030: ['2030-04-05'] } },
   { id: 'songkran', every: ['04-13', '04-15'] },
+  { id: 'children', every: ['06-01'] },
   { id: 'duanwu', dates: { 2027: ['2027-06-09'], 2028: ['2028-05-28'], 2029: ['2029-06-16'], 2030: ['2030-06-05'] } },
   { id: 'qixi', dates: { 2027: ['2027-08-08'], 2028: ['2028-08-26'], 2029: ['2029-08-16'], 2030: ['2030-08-05'] } },
   { id: 'zhongqiu', dates: { 2027: ['2027-09-15'], 2028: ['2028-10-03'], 2029: ['2029-09-22'], 2030: ['2030-09-12'] } },
   { id: 'chongyang', dates: { 2027: ['2027-10-08'], 2028: ['2028-10-26'], 2029: ['2029-10-16'], 2030: ['2030-10-05'] } },
+  { id: 'halloween', every: ['10-31'] },
+  { id: 'diwali', dates: { 2027: ['2027-10-29'], 2028: ['2028-10-17'], 2029: ['2029-11-05'], 2030: ['2030-10-26'] } },
+  { id: 'thanks', dates: { 2027: ['2027-11-25'], 2028: ['2028-11-23'], 2029: ['2029-11-22'], 2030: ['2030-11-28'] } },
   // family birthdays: the card comes on the day itself (not before), any time in the week after.
   // (in the album every special day shows only a "?" until its first card has come)
   { id: 'bday-parker', every: ['11-13'], window: { before: 0, after: 7 }},

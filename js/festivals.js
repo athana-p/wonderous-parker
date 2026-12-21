@@ -11,7 +11,14 @@ const FESTIVALS = [
   { id: 'christmas', every: ['12-25'] },
   { id: 'newyear', every: ['01-01'] },
   { id: 'cny', dates: { 2027: ['2027-02-06'], 2028: ['2028-01-26'], 2029: ['2029-02-13'], 2030: ['2030-02-03'] } },
+  // the Chinese year, round 2 (2026-12-21). Lunar dates converted with the lunardate tables; Qingming like Dongzhi, from the sun (15°)
+  { id: 'yuanxiao', dates: { 2027: ['2027-02-20'], 2028: ['2028-02-09'], 2029: ['2029-02-27'], 2030: ['2030-02-17'] } },
+  { id: 'qingming', dates: { 2027: ['2027-04-05'], 2028: ['2028-04-04'], 2029: ['2029-04-04'], 2030: ['2030-04-05'] } },
   { id: 'songkran', every: ['04-13', '04-15'] },
+  { id: 'duanwu', dates: { 2027: ['2027-06-09'], 2028: ['2028-05-28'], 2029: ['2029-06-16'], 2030: ['2030-06-05'] } },
+  { id: 'qixi', dates: { 2027: ['2027-08-08'], 2028: ['2028-08-26'], 2029: ['2029-08-16'], 2030: ['2030-08-05'] } },
+  { id: 'zhongqiu', dates: { 2027: ['2027-09-15'], 2028: ['2028-10-03'], 2029: ['2029-09-22'], 2030: ['2030-09-12'] } },
+  { id: 'chongyang', dates: { 2027: ['2027-10-08'], 2028: ['2028-10-26'], 2029: ['2029-10-16'], 2030: ['2030-10-05'] } },
   // family birthdays: the card comes on the day itself (not before), any time in the week after.
   // (in the album every special day shows only a "?" until its first card has come)
   { id: 'bday-parker', every: ['11-13'], window: { before: 0, after: 7 }},

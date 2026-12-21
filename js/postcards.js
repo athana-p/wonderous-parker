@@ -1127,12 +1127,15 @@ function pcDongzhi(c, W, H) {
 function pcDongzhiFront(c, W, H, res) {
   pcDongzhi(c, W, H);
   dongzhiTable(c, 240, 590, 1.32);
-  pcParker(c, res, BOX_SIT, 0.86, p => drawSitB(p, 'happy', 0.15, { pack: true, scarf: true }), 520, 592);
+  pcParker(c, res, BOX_SIT, 0.86, p => drawSitB(p, 'yuck', 0, { pack: true, scarf: true, paws: 'mouth' }), 500, 594, true);   // one bite of tangyuan: hot hot hot!
+  heatMarks(c, 398, 462, 1.1, '#fff4ea'); sweatDrops(c, [[540, 392, 1.7], [556, 418, 1.3]], 1.8);
   snowFall(c, W, H, 2632, 30);
   vignette(c, W, H, '80,80,130', 0.42, 1.0);
 }
 
 // ================= FESTIVALS, round 2: the Chinese year (Lantern Festival, Qingming, Dragon Boat, Qixi, Mid-Autumn, Double Ninth) =================
+function sweatDrops(c, pts, s = 1) { for (const [x, y, r] of pts) { const p = new Path2D(); p.moveTo(x, y - 9 * s * r); p.quadraticCurveTo(x + 5 * s * r, y, x, y + 4 * s * r); p.quadraticCurveTo(x - 5 * s * r, y, x, y - 9 * s * r); pp(c, p, '#8fd0f0', 0.08); piece(c, circ(x - 1.4 * s * r, y - 1 * s * r, 1.3 * s * r), '#ffffff', { mul: 0 }); } }   // sticker-style sweat drops
+function heatMarks(c, x, y, s = 1, col = '#e2574a') { c.save(); c.strokeStyle = col; c.lineWidth = 3 * s; c.lineCap = 'round'; for (let k = -1; k <= 1; k++) { c.beginPath(); for (let t = 0; t <= 8; t++) { const px = x + k * 14 * s + Math.sin(t * 1.3) * 3 * s, py = y - t * 3 * s; t ? c.lineTo(px, py) : c.moveTo(px, py); } c.stroke(); } c.restore(); }   // three wavy "hot!" lines
 function huiHouse(c, x, by, w, h, o = {}) {                                                          // a Huizhou house: white walls, stepped "horse-head" gables capped in black tile
   const wall = o.wall || '#f4f0e6';
   pp(c, rectP(x, by - h, w, h), wall, 0.18);
@@ -1193,8 +1196,8 @@ function pcYuanxiaoFront(c, W, H, res) {
   // a string of riddle lanterns across the top
   c.save(); c.strokeStyle = 'rgba(40,24,24,0.75)'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(-20, 8); c.quadraticCurveTo(450, 90, 920, 8); c.stroke(); c.restore();
   for (let i = 0; i < 9; i++) { const u = (i + 0.5) / 9, x = lerp(-20, 920, u), y = (1 - u) * (1 - u) * 8 + 2 * u * (1 - u) * 90 + u * u * 8 + 22; riddleLantern(c, x, y, 0.85, '#d9332e', ['#f5e27a', '#f8c8d0', '#fbf4e0'][i % 3], 2710 + i); }
-  rabbitLantern(c, 740, 594, 1.25);
-  pcParker(c, res, BOX_SIT, 0.86, p => drawSitB(p, 'happy', 0.15, { pack: true, mouth: 'lantern' }), 520, 594);
+  rabbitLantern(c, 760, 594, 1.25);
+  pcParker(c, res, BOX_BOW, 0.92, p => drawPlayBowB(p, 'stars', { pack: true, wag: 0.35 }), 470, 596);   // he wants the rabbit lantern to play
   vignette(c, W, H, '60,50,110', 0.42, 1.0);
 }
 
@@ -1284,7 +1287,7 @@ function pcDuanwuFront(c, W, H, res) {
   pp(c, slab([630, 380], [630, 430], 1.2), '#c23a32', 0); pp(c, poly([[616, 430], [644, 430], [638, 456], [622, 456]]), '#e2463c', 0.1); pp(c, rectP(622, 456, 16, 14), '#f5c04a', 0);
   // zongzi on a bamboo leaf
   pp(c, ell(470, 588, 80, 12), '#6aa04a', 0.15); for (const [dx, dy, r] of [[-30, 0, -0.1], [6, 2, 0.08], [38, 0, 0.2], [-10, -18, 0.05], [22, -18, -0.1]]) zongzi(c, 470 + dx, 584 + dy, 1.15, r);
-  pcParker(c, res, BOX_SIT, 0.86, p => drawSitB(p, 'happy', 0.2, { pack: true }), 760, 594);
+  pcParker(c, res, BOX_WAVE, 0.94, p => drawWaveB(p, 0, { pack: true, expr: 'stars' }), 770, 596);   // cheering the boats on
   vignette(c, W, H, '100,140,140', 0.45, 1.05);
 }
 
@@ -1371,10 +1374,10 @@ function pcZhongqiuFront(c, W, H, res) {
   pcZhongqiu(c, W, H);
   osmanthus(c, -20, 90, 300, 20, 3110); osmanthus(c, 60, 60, 200, -10, 3112);
   // a plate of mooncakes and a cup of tea
-  pp(c, ell(230, 584, 70, 14), '#f4f0e6', 0.15); mooncake(c, 200, 580, 1.2); mooncake(c, 258, 584, 1.0); mooncake(c, 228, 562, 1.0);
-  pp(c, poly([[316, 566], [344, 566], [340, 590], [320, 590]]), '#e8f0ea', 0.12); pp(c, ell(330, 566, 14, 3.4), '#c8a060', 0); steamPuff(c, 330, 560, 30, 3111, 0.35);
+  pp(c, ell(200, 584, 70, 14), '#f4f0e6', 0.15); mooncake(c, 196, 580, 1.0); const rc = rng(3113); for (let k = 0; k < 9; k++) pp(c, circ(150 + rc() * 110, 578 + rc() * 12, 2 + rc() * 2), '#c98a42', 0);   // one left, and crumbs
+  pp(c, poly([[286, 566], [314, 566], [310, 590], [290, 590]]), '#e8f0ea', 0.12); pp(c, ell(300, 566, 14, 3.4), '#c8a060', 0); steamPuff(c, 300, 560, 30, 3111, 0.35);
   rabbitLantern(c, 760, 594, 1.0);
-  pcParker(c, res, BOX_SIT, 0.86, p => drawSitB(p, 'content', 0.12, { pack: true, headRot: -0.12 }), 520, 594);
+  pcParker(c, res, BOX_BELLY, 1.0, p => drawBellyB(p, 0), 500, 592);   // too many mooncakes: belly up, looking at the moon
   vignette(c, W, H, '50,50,110', 0.42, 1.0);
 }
 
@@ -1412,11 +1415,12 @@ function pcChongyang(c, W, H) {
 function pcChongyangFront(c, W, H, res) {
   pcChongyang(c, W, H);
   hsPine(c, -30, 300, 1.6, 0);                                                                       // a pine reaching in over the ledge
-  chrysPot(c, 150, 590, 1.25, '#f5c04a'); chrysPot(c, 250, 596, 1.05, '#f4f0e6'); chrysPot(c, 790, 592, 1.2, '#c88ad8');
-  chongyangCake(c, 650, 592, 1.15);
+  chrysPot(c, 110, 590, 1.25, '#f5c04a'); chrysPot(c, 210, 596, 1.05, '#f4f0e6'); chrysPot(c, 820, 592, 1.2, '#c88ad8');
+  chongyangCake(c, 720, 592, 1.15);
   // a sprig of cornel (zhuyu), red berries
-  pp(c, slab([340, 590], [370, 540], 2), '#5a4434', 0); for (const [dx, dy] of [[366, 544], [372, 552], [360, 552], [368, 560]]) pp(c, circ(dx, dy, 4), '#d9332e', 0.05); leaf(c, 352, 566, 18, 7, -2.2, '#4f7a3a');
-  pcParker(c, res, BOX_SIT, 0.86, p => drawSitB(p, 'happy', 0.2, { pack: true }), 480, 594);
+  pp(c, slab([280, 590], [310, 540], 2), '#5a4434', 0); for (const [dx, dy] of [[306, 544], [312, 552], [300, 552], [308, 560]]) pp(c, circ(dx, dy, 4), '#d9332e', 0.05); leaf(c, 292, 566, 18, 7, -2.2, '#4f7a3a');
+  pcParker(c, res, BOX_FLAT, 1.0, p => drawFlatB(p, 1, 'dizzy'), 450, 592);   // all those steps: flat out, dizzy
+  sweatDrops(c, [[616, 470, 1.7], [638, 496, 1.3], [508, 466, 1.2]], 1.8);
   vignette(c, W, H, '110,130,170', 0.45, 1.05);
 }
 

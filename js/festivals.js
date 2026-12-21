@@ -6,6 +6,8 @@ const FESTIVALS = [
   // Loy Krathong: full moon of the 12th Thai lunar month. 2026 from the owner; 2027–2029 = the astronomical full moon
   // in Thai time (same rule gives the known 2025-11-05 and 2026-11-24) — NOT yet checked against an official source.
   { id: 'loykrathong', dates: { 2026: ['2026-11-24', '2026-11-25'], 2027: ['2027-11-14'], 2028: ['2028-11-02'], 2029: ['2029-11-21'] } },
+  // Dongzhi: the day the sun reaches 270° (China time), worked out from the sun's position
+  { id: 'dongzhi', dates: { 2026: ['2026-12-22'], 2027: ['2027-12-22'], 2028: ['2028-12-21'], 2029: ['2029-12-21'], 2030: ['2030-12-22'] } },
   { id: 'christmas', every: ['12-25'] },
   { id: 'newyear', every: ['01-01'] },
   { id: 'cny', dates: { 2027: ['2027-02-06'], 2028: ['2028-01-26'], 2029: ['2029-02-13'], 2030: ['2030-02-03'] } },

@@ -1053,6 +1053,85 @@ function pcSongkranFront(c, W, H, res) {
 }
 
 
+// ---- Dongzhi (the winter solstice): a Beijing hutong in the snow at dusk, the Drum Tower beyond the roofs;
+//      a steamer of dumplings and a bowl of tangyuan on a little table by a red gate ----
+function cnRoof(c, x, y, w, h, col, snow = true) {                                                   // a grey-tiled roof seen from the front, ends turned up; y = the eave
+  const p = new Path2D(); p.moveTo(x - w / 2 - 12, y - 7); p.quadraticCurveTo(x - w / 2 + 4, y - 3, x - w / 2 + 10, y - h); p.lineTo(x + w / 2 - 10, y - h); p.quadraticCurveTo(x + w / 2 - 4, y - 3, x + w / 2 + 12, y - 7); p.lineTo(x + w / 2 + 2, y + 2); p.lineTo(x - w / 2 - 2, y + 2); p.closePath();
+  pp(c, p, col, 0.18); clipped(c, p, () => { for (let k = x - w / 2; k < x + w / 2; k += 7) piece(c, rectP(k, y - h, 2.2, h + 4), shade(col, 0.82), { mul: 0.3 }); });
+  pp(c, rectP(x - w / 2 + 6, y - h - 4, w - 12, 5), shade(col, 0.75), 0.08);                         // the ridge
+  if (snow) { const s = new Path2D(); s.moveTo(x - w / 2 + 2, y - h * 0.35); s.quadraticCurveTo(x - w / 2 + 8, y - h * 0.5, x - w / 2 + 10, y - h - 5); s.lineTo(x + w / 2 - 10, y - h - 5); s.quadraticCurveTo(x + w / 2 - 8, y - h * 0.5, x + w / 2 - 2, y - h * 0.35); s.quadraticCurveTo(x, y - h * 0.5, x - w / 2 + 2, y - h * 0.35); s.closePath(); piece(c, s, '#f2f5fc', { mul: 0.2 }); }
+}
+function drumTower(c, x, by, s) {                                                                    // Beijing's Drum Tower: a tall red-walled base with arches, a hall with two eaves on top
+  c.save(); c.translate(x, by); c.scale(s, s);
+  const col = '#6a5a86';
+  pp(c, rectP(-110, -90, 220, 90), col, 0.15); for (const dx of [-55, 0, 55]) { const a = new Path2D(); a.moveTo(dx - 13, 0); a.lineTo(dx - 13, -36); a.arc(dx, -36, 13, Math.PI, 0); a.lineTo(dx + 13, 0); a.closePath(); piece(c, a, '#4a3e66', { mul: 0.3 }); }
+  pp(c, rectP(-118, -96, 236, 8), shade(col, 0.85), 0.08);
+  pp(c, rectP(-84, -150, 168, 54), '#7a5a7a', 0.12); for (let k = -3; k <= 3; k++) piece(c, rectP(k * 24 - 2, -150, 4, 54), '#5e4466', { mul: 0.3 });
+  cnRoof(c, 0, -146, 210, 18, '#4e4670'); pp(c, rectP(-76, -190, 152, 30), '#7a5a7a', 0.1); cnRoof(c, 0, -184, 180, 30, '#4e4670');
+  for (const dx of [-60, 0, 60]) glow(c, dx, -122, 16, '255,190,120', 0.5);
+  c.restore();
+}
+function huaiTree(c, x, by, h, seed, col = '#4a3a48') {                                              // a winter scholar tree: bare branches with snow along the tops
+  const r = rng(seed);
+  const branch = (x0, y0, a, L, w, d) => { const x1 = x0 + Math.cos(a) * L, y1 = y0 + Math.sin(a) * L; pp(c, limb([x0, y0], [x1, y1], w, w * 0.65), col, d ? 0 : 0.12); if (w > 2.4) piece(c, limb([x0 - 0.5, y0 - w * 0.4], [x1 - 0.5, y1 - w * 0.3], w * 0.35, w * 0.25), '#f2f5fc', { mul: 0.2 }); if (d < 4) for (let k = 0; k < 2 + (d < 2); k++) branch(x1, y1, a + (r() - 0.5) * 1.3, L * (0.62 + r() * 0.15), w * 0.66, d + 1); };
+  branch(x, by, -Math.PI / 2 + (r() - 0.5) * 0.15, h * 0.42, h * 0.07, 0);
+}
+function redGate(c, x, by, s) {                                                                       // a hutong gate: a little tiled roof, red doors with gold studs, door stones, two lanterns
+  c.save(); c.translate(x, by); c.scale(s, s);
+  pp(c, rectP(-62, -132, 124, 132), '#8a8496', 0.2);
+  pp(c, rectP(-44, -112, 88, 112), '#c23a32', 0.15);
+  for (const d of [-1, 1]) { clipped(c, rectP(-44, -112, 88, 112), () => piece(c, rectP(d < 0 ? -44 : 0, -112, 44, 112), d < 0 ? '#c8403a' : '#b8342e', { mul: 0.35 })); for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) pp(c, circ(d * (10 + j * 11), -96 + i * 22, 2.4), ARCH.gold, 0); pp(c, circ(d * 6, -56, 5), ARCH.goldD, 0.05); }
+  pp(c, rectP(-1, -112, 2, 112), '#7a2420', 0);
+  pp(c, rectP(-54, -128, 108, 16), '#5a3a3a', 0.12); for (let k = 0; k < 6; k++) pp(c, rectP(-46 + k * 17, -124, 10, 8), ['#3f8a6a', '#3a6aa8', '#e2a93d'][k % 3], 0);   // painted beam
+  cnRoof(c, 0, -128, 150, 30, '#6a6478');
+  for (const d of [-1, 1]) { pp(c, poly([[d * 44, 0], [d * 72, 0], [d * 70, -26], [d * 46, -26]]), '#a8a2b2', 0.2); }
+  c.restore();
+  for (const d of [-1, 1]) redLantern(c, x + d * 78 * s, by - 112 * s, 0.95 * s);
+}
+function dumpling(c, x, y, s) { const p = new Path2D(); p.moveTo(x - 13 * s, y); p.quadraticCurveTo(x - 12 * s, y - 15 * s, x, y - 15 * s); p.quadraticCurveTo(x + 12 * s, y - 15 * s, x + 13 * s, y); p.quadraticCurveTo(x, y + 4 * s, x - 13 * s, y); pp(c, p, '#fbf6ea', 0.12); for (let k = -2; k <= 2; k++) piece(c, ell(x + k * 4 * s, y - 14 * s, 1.5 * s, 3 * s), '#e8dcc4', { mul: 0.3 }); }
+function steamPuff(c, x, y, h, seed, a = 0.5) { const r = rng(seed); c.save(); for (let k = 0; k < 9; k++) { const u = k / 8, px = x + Math.sin(u * 5 + r() * 0.6) * 8 * (0.4 + u), py = y - u * h, rad = 5 + u * 10; c.globalAlpha = a * (1 - u * 0.8); c.fillStyle = '#ffffff'; c.beginPath(); c.arc(px, py, rad, 0, TAU); c.fill(); } c.restore(); }   // soft rising steam (or chimney smoke)
+function dongzhiTable(c, x, y, s) {                                                                    // a low wooden table: a bamboo steamer of dumplings, a bowl of tangyuan, chopsticks, a dish of vinegar
+  c.save(); c.translate(x, y); c.scale(s, s);
+  pp(c, rectP(-110, -40, 220, 14), ARCH.wood, 0.25); pp(c, rectP(-110, -28, 220, 5), ARCH.woodD, 0); for (const d of [-1, 1]) pp(c, rectP(d * 92 - 6, -24, 12, 24), ARCH.woodD, 0.15);
+  // the steamer
+  pp(c, ell(-44, -40, 54, 12), '#c99a5a', 0.15); pp(c, rectP(-98, -64, 108, 24), '#d9b070', 0.15); clipped(c, rectP(-98, -64, 108, 24), () => { for (let k = 0; k < 3; k++) piece(c, rectP(-98, -60 + k * 8, 108, 2), '#b88a4a', { mul: 0.3 }); });
+  pp(c, ell(-44, -64, 54, 12), '#e8d4a8', 0.08);
+  for (const [dx, dy] of [[-74, -66], [-52, -68], [-30, -68], [-10, -66], [-64, -55], [-40, -54], [-18, -55]]) dumpling(c, dx, dy, 1.05);
+  steamPuff(c, -44, -78, 60, 2601);
+  // the bowl of tangyuan
+  pp(c, poly([[34, -66], [94, -66], [84, -42], [44, -42]]), '#f4f0e8', 0.15); clipped(c, poly([[34, -66], [94, -66], [84, -42], [44, -42]]), () => { piece(c, rectP(30, -58, 70, 4), '#3a6aa8', { mul: 0.3 }); });
+  pp(c, ell(64, -66, 30, 7), '#f8e8c8', 0); for (const [dx, col] of [[-12, '#ffffff'], [2, '#f8c8d0'], [14, '#ffffff'], [-4, '#ffffff']]) pp(c, circ(64 + dx, -68 + (dx === -4 ? -4 : 0), 6), col, 0.06);
+  steamPuff(c, 64, -76, 44, 2602);
+  pp(c, slab([22, -44], [106, -50], 2.6), '#c23a32', 0.05); pp(c, slab([24, -46], [108, -54], 2.6), '#c23a32', 0.05);   // chopsticks
+  c.restore();
+}
+function pcDongzhi(c, W, H) {
+  skyBands(c, W, ['#1f2652', '#2a3266', '#3e4580', '#5f5f9a', '#8c7fb2', '#c2a6c4'], 40, 250, 2600);
+  const rs = rng(2603); for (let k = 0; k < 40; k++) { c.fillStyle = `rgba(255,248,226,${0.2 + rs() * 0.4})`; c.beginPath(); c.arc(rs() * W, rs() * 140, 0.6 + rs(), 0, TAU); c.fill(); }
+  drumTower(c, 640, 286, 0.95);
+  // rows of hutong roofs, chimneys smoking
+  for (const [x, w, h, k] of [[60, 140, 22, 0], [200, 120, 20, 1], [330, 150, 24, 2], [470, 110, 20, 3], [820, 150, 22, 4]]) { pp(c, rectP(x - w / 2, 290, w, 40), '#5e5a7a', 0.1); cnRoof(c, x, 292, w, h, '#4e4a6a'); if (k % 2 === 0) { pp(c, rectP(x + w / 4, 260 - h, 12, 30), '#5e5a7a', 0.1); steamPuff(c, x + w / 4 + 6, 256 - h, 70, 2610 + k, 0.22); } }
+  huaiTree(c, 120, 330, 230, 2620, '#3e3448'); huaiTree(c, 780, 330, 200, 2621, '#3e3448');
+  // the lane wall in grey brick, a window glowing with a red paper-cut
+  pp(c, rectP(-20, 316, W + 40, 160), '#9690a6', 0.2);
+  clipped(c, rectP(-20, 316, W + 40, 160), () => { for (let row = 0; row < 16; row++) for (let i = -1; i < 40; i++) piece(c, rectP(i * 26 + (row % 2) * 13, 318 + row * 10, 24, 8), shade('#9690a6', 0.92 + ((i * 7 + row * 3) % 5) * 0.03), { mul: 0.25 }); });
+  cnRoof(c, 450, 318, W + 60, 16, '#6a6478');
+  for (const wx of [170, 740]) { glow(c, wx, 390, 70, '255,190,110', 0.55); pp(c, rectP(wx - 40, 360, 80, 60), '#ffd890', 0.15); clipped(c, rectP(wx - 40, 360, 80, 60), () => { for (let k = 1; k < 4; k++) { piece(c, rectP(wx - 40 + k * 20, 360, 2.4, 60), '#8a5a3a', { mul: 0.3 }); } for (let k = 1; k < 3; k++) piece(c, rectP(wx - 40, 360 + k * 20, 80, 2.4), '#8a5a3a', { mul: 0.3 }); });
+    const cut = new Path2D(); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU, r = i % 2 ? 9 : 16; i ? cut.lineTo(wx + Math.cos(a) * r, 390 + Math.sin(a) * r) : cut.moveTo(wx + r, 390); } cut.closePath(); piece(c, cut, '#d9332e', { mul: 0.3 }); pp(c, rectP(wx - 46, 418, 92, 6), '#6a6478', 0.1); }
+  redGate(c, 450, 474, 1.0);
+  // snow on the lane
+  strip(c, -20, W + 20, x => 474 + 4 * fbm1(x / 80, 26), H, '#e8ecf6', { seed: 2630, rimCol: '#ffffff', shadow: 0.2 });
+  for (let i = 0; i < 6; i++) pp(c, ell(560 + i * 40, 560 - (i % 2) * 8, 6, 2.6), '#d2dbee', 0);
+  snowFall(c, W, H, 2631, 60);
+}
+function pcDongzhiFront(c, W, H, res) {
+  pcDongzhi(c, W, H);
+  dongzhiTable(c, 240, 590, 1.32);
+  pcParker(c, res, BOX_SIT, 0.86, p => drawSitB(p, 'happy', 0.15, { pack: true, scarf: true }), 520, 592);
+  snowFall(c, W, H, 2632, 30);
+  vignette(c, W, H, '80,80,130', 0.42, 1.0);
+}
+
 // ================= ISTANBUL + "WE MET" CARDS + friends added to ordinary cards =================
 function galataTower(c, x, by, s) {
   c.save(); c.translate(x, by); c.scale(s, s);
@@ -2766,6 +2845,7 @@ const POSTCARDS = [
   { id: 'fest-newyear', fest: 'newyear', front: pcNewYearFront, scene: pcNewYear, ink: '#7a3a4a' },
   { id: 'fest-cny', fest: 'cny', front: pcCNYFront, scene: pcCNY, ink: '#a8282a' },
   { id: 'fest-songkran', fest: 'songkran', front: pcSongkranFront, scene: pcSongkran, ink: '#2a6a8a' },
+  { id: 'fest-dongzhi', fest: 'dongzhi', front: pcDongzhiFront, scene: pcDongzhi, ink: '#3a3a6a' },
   { id: 'fest-bday-parker', fest: 'bday-parker', front: pcBdayParkerFront, scene: pcBdayParker, ink: '#a8423a' },
   { id: 'fest-bday-sister', fest: 'bday-sister', front: pcBdaySisterFront, scene: pcBdaySister, ink: '#9a4a7a' },
   { id: 'fest-bday-mom', fest: 'bday-mom', front: pcBdayMomFront, scene: pcBdayMom, ink: '#8a4a3a' },

@@ -356,7 +356,7 @@ function drawParker3(ctx, dr, alpha = 1, scaleMul = 1, extra = [], at = null) { 
   const img = set[fr.n] || set.idle0; if (!img) { ST3.last = null; return true; }      // (his first frames still on the way: a moment without him)
   const s = (at ? at[2] : depthScale(P.d)) * scaleMul, c = ST3.meta.pk.crop, spot = ST3.meta.spot;
   const ax = (spot[0] - c[0]) / PX3 * s, ay = (spot[1] - c[1]) / PX3 * s, w = img.width / PX3 * s, h = img.height / PX3 * s;
-  ST3.last = { n: set[fr.n] ? fr.n : 'idle0', flip: fr.flip, s, lift: dr.lift };
+  ST3.last = { n: set[fr.n] ? fr.n : 'idle0', flip: fr.flip, s, lift: dr.lift, set, ox: at ? at[0] : P.x, oy: (at ? at[1] : Y(P.d)) - dr.lift };   // (ox, oy: where he stands in it: js/squirrel.js reads his back)
   const old = !ov && ST3.pkOld && (ST3.pkOld[fr.n] || ST3.pkOld.idle0), f = old ? fade3() : 1;
   const n = ST3.last.n, layers = [S.wardrobe && S.wardrobe.on, ...extra].filter(Boolean);
   const lay = tod => layers.map(k => fitSet3(k, tod)).filter(q => q && q[n]).map(q => q[n]);

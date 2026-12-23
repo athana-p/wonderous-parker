@@ -578,6 +578,8 @@ function parkerDrawing() {
     case 'sniff': key = `parker.sniff|${Math.floor(f / 3) % 2}`; break;
     case 'look': key = `parker.look|${Math.floor(f / 6) % 2}`; break;
     case 'lie': key = `parker.lie|${open}|0`; break;
+    case 'lieride': key = `parker.lie|${Math.floor((TT - P.t0) / 2.6) % 3 === 1 ? 'content' : open}|0`; break;     // very still: the squirrel is on his back (js/squirrel.js)
+    case 'sqbow': key = `parker.bow|happy|0`; break;                                // a play bow: come on then!
     case 'sidelie': { const b = [0, 1.2, 2.4, 1.2][Math.floor(TT / 0.9) % 4]; key = `parker.lie|sleepy|${b}`; break; }     // (the rendered one: on his side — js/chat.js idle2Frame)
     case 'scratch': key = `parker.sit|calm|0|${f % 2 ? 0.25 : 0.32}`; break;
     case 'dig': key = `parker.sniff|${f % 2}`; break;
@@ -676,6 +678,7 @@ function drawScene() {
   if (MOVEIN.on && MOVEIN.phase !== 'bring') items.push({ d: MOVEIN.d, mig: true });
   festItems(items);                               // a festival's tree, stocking, confetti cannon (js/fest3d.js)
   fireItems(items);                               // the fire bowl in winter (js/warmth.js)
+  sqItems(items);                                 // the nut the squirrel buried (js/squirrel.js)
   items.sort((a, b) => b.d - a.d);
   const now = Clock.now();
   for (const it of items) {
@@ -684,6 +687,7 @@ function drawScene() {
     if (it.sparrow) { drawVisitor(); continue; }
     if (it.fest) { drawFestItem(ctx, it.fest); continue; }
     if (it.fire) { drawFire3(ctx); continue; }
+    if (it.sqm) { drawSqMound(ctx); continue; }
     if (it.dish) { const q = S.dishes[it.dish]; if (!drawProp3(ctx, 'dish_' + it.dish, q.x, q.d, { k: DISH3_K })) drawSprite(sprite('prop.dish|' + it.dish), q.x, Y(q.d), { scale: depthScale(q.d) }); continue; }
     if (it.g) {
       const g = it.g, s = depthScale(g.d), tw = 0.5 + 0.5 * Math.sin(TT * 1.6 + g.id);
@@ -1472,6 +1476,7 @@ function stealNext() {
   [VIS.tx, VIS.td] = best || [200, 160];
 }
 function stealRun(dt) {
+  if (VIS.steal === 'chase') return sqChaseRun(dt);           // the squirrel that lives here, just playing chase (js/squirrel.js)
   const dx = VIS.tx - VIS.x, dd = VIS.td - VIS.d, L = Math.hypot(dx, dd), step = 118 * dt;
   const caught = P.mode === 'sqchase' && Math.hypot(P.x - VIS.x, (P.d - VIS.d) * 1.6) < 40;
   if (L <= step || caught) { if (L <= step) { VIS.x = VIS.tx; VIS.d = VIS.td; if (TT > VIS.runEnd) return stealEnd(); } stealNext(); if (caught) SFX.chitter(); }
@@ -1484,7 +1489,7 @@ function stealEnd() {
   if (P.mode === 'sqchase') { const bp = S.toyPos.ball, side = Math.sign(bp.x - P.x) || 1; goTo(clamp(bp.x - 40 * side, YX0, YX1), clamp(bp.d, YD0, YD1), () => faceThen(side, () => { setMode('wag', HABITS.reactionTime.wag); SFX.pop(); })); }
 }
 function sqChase(dt) {
-  if (!VIS.on || VIS.steal !== 'run') return setMode('sit', 2);
+  if (!VIS.on || (VIS.steal !== 'run' && VIS.steal !== 'chase')) return setMode('sit', 2);
   const dir = Math.sign(VIS.x - P.x) || P.face, tx = clamp(VIS.x - 46 * dir, YX0, YX1), td = clamp(VIS.d, YD0, YD1), dx = tx - P.x, dd = td - P.d, L = Math.hypot(dx, dd), step = Math.min(L, 98 * dt);
   if (L > 1) { P.x += dx / L * step; P.d += dd / L * step; }
   if (Math.abs(VIS.x - P.x) > 8) P.face = dir;
@@ -1589,6 +1594,10 @@ const VIS_TALL = { cat: 94, squirrel: 50 };
 function visTall() { return VIS_TALL[VIS.kind] * depthScale(VIS.d); }
 function visitorDrawing() {
   if (VIS.kind === 'cat') return { key: VIS.phase === 'stay' ? `visitor.cat|${VIS.pose}` : `visitor.cat|walk${Math.floor(TT * 6) % 2}`, lift: 0 };
+  if (VIS.roam && (VIS.ride || (VIS.play && /^(up|down)$/.test(VIS.play.phase)))) {          // on his back (js/squirrel.js), or jumping up / down
+    const G = VIS.play, j = G && /^(up|down)$/.test(G.phase) ? clamp((TT - G.t0) / 0.45) : 1, r = sqRidePoint(), e = !G || G.phase === 'on' || VIS.ride && G.phase !== 'down' ? 1 : G.phase === 'up' ? j : 1 - j;
+    if (r) { VIS.x = lerp(VIS.x, r[0], e); return { key: `visitor.squirrel|${G && G.phase !== 'on' ? 'hop1' : VIS.pose}`, lift: r[1] * e + Math.sin(Math.PI * (G && G.phase !== 'on' ? j : 0)) * 14 }; }
+  }
   if (VIS.phase === 'stay' && !VIS.mv) return { key: `visitor.squirrel|${TT - VIS.hopAt < 0.35 ? 'hop1' : VIS.pose}`, lift: tapHop() };
   const u = (TT * 2.6) % 1; return { key: `visitor.squirrel|${u < 0.35 ? 'hop0' : 'hop1'}`, lift: u < 0.35 ? 0 : 12 * Math.sin(Math.PI * (u - 0.35) / 0.65) };
 }

@@ -234,6 +234,7 @@ function drawDecorScene(g, R, drawParker) {
     for (const r of items) if (r.surf === 'row:' + row) put(r);
     if (row === prow) drawParker(row);
     if (HOMEV.run && HOMEV.run.row === row) drawHomeRun(g);
+    if (HOMEV.sq && Math.round(HOMEV.sq.row) === row) drawSqRoom(g);             // the squirrel out of its stump (js/squirrel.js)
   }
   if (DECO.on && (DECO.held || DECO.sel)) {     // the door and windows: keep them clear
     const bad = DECO.held && !DECO.held.ok;

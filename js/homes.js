@@ -102,7 +102,7 @@ ART.def('fx.note', { group: 'fx', box: { w: 20, h: 24, ox: 10, oy: 12 }, stick: 
 
 // ---------- the rules ----------
 const HOME_FURN = { squirrel: 'sqnest', cat: 'catbed' };
-const HOMEV = { singAt: 0, singUntil: 0, peekAt: 0, peekT0: -9, wakeUntil: 0, stashAt: 0, run: null };
+const HOMEV = { singAt: 0, singUntil: 0, peekAt: 0, peekT0: -9, wakeUntil: 0, stashAt: 0, run: null, sq: null };   // sq: out of its stump in the room (js/squirrel.js)
 const MOVEIN = { on: false };
 const hasHome = k => !!(S.homes && S.homes[k]);
 function homeFurnPlaced(k) { return placedCount(HOME_FURN[k]) > 0; }
@@ -112,7 +112,8 @@ function moveInDue(k) { return !hasHome(k) && houseLevel() >= 3 && palLv(k) >= 3
 // is it at home right now (not out in the yard)? The sparrow whenever it isn't visiting; the others at night always, and in
 // the day in blocks of 20 minutes, a little more in than out
 function palAtHome(k, t = Clock.now()) {
-  if (!palLives(k) || (VIS.on && VIS.kind === k) || (HOMEV.run && k === 'squirrel')) return false;
+  if (!palLives(k) || (VIS.on && VIS.kind === k) || ((HOMEV.run || HOMEV.sq) && k === 'squirrel')) return false;
+  if (k === 'squirrel' && sqAsleep(t)) return true;                                    // (the squirrel sleeps when Parker does: js/squirrel.js)
   if (k === 'sparrow' || visitorsSleep(t) || t - S.homes[k].at < 1800000) return true;     // the sparrow: in its nest whenever it isn't out in the yard; the others: home at night, and for a while after moving in
   return hash1(Math.floor(t / 1200000), k.length * 13 + 7) < 0.55;
 }
@@ -190,8 +191,8 @@ function homeTick() {
   }
   if (!ROOMV.on) return;
   // in his room: the squirrel peeks out of its stump now and then; now and then it comes in with a nut to hide
-  if (palAtHome('squirrel', now) && TT > HOMEV.peekAt) { HOMEV.peekAt = TT + rand([7, 18]); HOMEV.peekT0 = TT; const st = decorItems().find(r => r.id === 'sqnest'); if (st) parkerNotices(st.x, 'tilt'); }   // he turns and tilts his head at it
-  if (palLives('squirrel') && !HOMEV.run && TT > HOMEV.stashAt) { const first = !HOMEV.stashAt; HOMEV.stashAt = TT + rand([50, 110]); if (!first && Math.random() < 0.6 && !visitorsSleep(now) && !(VIS.on && VIS.kind === 'squirrel')) squirrelBringsNut(); }
+  if (palAtHome('squirrel', now) && !sqAsleep(now) && TT > HOMEV.peekAt) { HOMEV.peekAt = TT + rand([7, 18]); HOMEV.peekT0 = TT; const st = decorItems().find(r => r.id === 'sqnest'); if (st) parkerNotices(st.x, 'tilt'); }   // he turns and tilts his head at it
+  if (palLives('squirrel') && !HOMEV.run && !HOMEV.sq && TT > HOMEV.stashAt) { const first = !HOMEV.stashAt; HOMEV.stashAt = TT + rand([50, 110]); if (!first && Math.random() < 0.6 && !sqAsleep(now) && !(VIS.on && VIS.kind === 'squirrel')) squirrelBringsNut(); }
   if (HOMEV.run) squirrelRun();
 }
 function squirrelBringsNut() {

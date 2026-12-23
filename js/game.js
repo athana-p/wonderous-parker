@@ -875,7 +875,7 @@ function boot() {
     Clock.tick(dt);
     if (TT > todAt) { todAt = TT + 1; worldTick(); wxCheck(); }
     if (TT > saveAt) { saveAt = TT + 15; writeSave(S); }
-    roomTick(); checkRub(); updateParker(dt); stage3dCamera(dt); if (PV.mode) drawPaperView(); updateBall(dt); updateVisitor(dt); updateBubbles(dt); updateYarn(dt); updateKite(dt); updateSprinkler(dt); updateChase(dt); festTick(dt); surpriseTick(dt); ideasTick(); craftTick(); warmTick(dt); updateWeather(dt, WX, V.H, TT); parkerExtras(); catPlayTick(); sayTick(); noteTick(); homeTick(); sealTick(); sleepZ(); updateFX(dt); drawScene();
+    roomTick(); checkRub(); updateParker(dt); stage3dCamera(dt); if (PV.mode) drawPaperView(); updateBall(dt); updateVisitor(dt); updateBubbles(dt); updateYarn(dt); updateKite(dt); updateSprinkler(dt); updateChase(dt); festTick(dt); surpriseTick(dt); ideasTick(); craftTick(); warmTick(dt); sqTick(dt); updateWeather(dt, WX, V.H, TT); parkerExtras(); catPlayTick(); sayTick(); noteTick(); homeTick(); sealTick(); sleepZ(); updateFX(dt); drawScene();
     if (!window.READY) window.READY = true;
     requestAnimationFrame(loop);
   };
@@ -1347,12 +1347,12 @@ function headPoint() {
   const s = depthScale(P.d); return [P.x + HEAD_TOP[0] * P.face * s, Y(P.d) - HEAD_TOP[1] * s];
 }
 const HEAD_TOP = [8, 114];
-function startVisit(kind, forceGift) {
+function startVisit(kind, forceGift, opt = {}) {
   const now = Clock.now(); S.visits[kind] = (S.visits[kind] || 0) + 1;
   const lv = palLv(kind), dish = dishFor(kind, now), out = P.present && !P.inRoom;
-  const gift = forceGift || (canGift(now) && Math.random() < VISIT.giftChance) ? rollGift(kind, now) : null;
-  const from = visFrom(Math.random() < 0.5 ? -1 : 1), stay = rand(VISIT.stay[kind]) * (lv >= 1 ? PALS.stayUp : 1) * (dish ? PALS.eatStay : 1);
-  const extra = { lv, dish: dish ? kind : null, ate: false, eatAt: Infinity, taps: 0, hopAt: -9, head: false, steal: null, hold: 0, td: null, movein: false }, lives = palLives(kind);
+  const gift = !opt.roam && (forceGift || (canGift(now) && Math.random() < VISIT.giftChance)) ? rollGift(kind, now) : null;   // (the squirrel that lives here, just out for a wander: no present)
+  const from = visFrom(Math.random() < 0.5 ? -1 : 1), stay = opt.roam ? rand(SQ_TIMES.yardStay) : rand(VISIT.stay[kind]) * (lv >= 1 ? PALS.stayUp : 1) * (dish ? PALS.eatStay : 1);
+  const extra = { lv, dish: dish ? kind : null, ate: false, eatAt: Infinity, taps: 0, hopAt: -9, head: false, steal: null, hold: 0, td: null, movein: false, roam: !!opt.roam, mv: null }, lives = palLives(kind);
   if (kind === 'sparrow') {
     let tx, ty, d, sd;
     if (dish) { tx = clamp(dish.x + (Math.random() < 0.5 ? -20 : 20), YX0, YX1); d = dish.d; ty = Y(d); }           // down by the seeds
@@ -1443,6 +1443,7 @@ function updateVisitor(dt) {
   if (VIS.phase === 'stay') {
     if (VIS.hold > TT) { if (TT > VIS.until) VIS.until = TT + 1; return; }      // busy saying hello to Parker
     if (eating) { VIS.pose = VIS.kind === 'cat' ? 'eat' : 'nibble'; return; }
+    if (VIS.roam) return sqRoamStay(dt);                                       // the one that lives here, out for a wander (js/squirrel.js)
     if (TT > VIS.poseAt) {
       VIS.poseAt = TT + rand([1.2, 3]);
       VIS.pose = VIS.kind === 'cat' ? (Math.random() < 0.3 ? 'blink' : 'sit') : (Math.random() < 0.5 ? 'nibble' : 'sit');
@@ -1588,7 +1589,7 @@ const VIS_TALL = { cat: 94, squirrel: 50 };
 function visTall() { return VIS_TALL[VIS.kind] * depthScale(VIS.d); }
 function visitorDrawing() {
   if (VIS.kind === 'cat') return { key: VIS.phase === 'stay' ? `visitor.cat|${VIS.pose}` : `visitor.cat|walk${Math.floor(TT * 6) % 2}`, lift: 0 };
-  if (VIS.phase === 'stay') return { key: `visitor.squirrel|${TT - VIS.hopAt < 0.35 ? 'hop1' : VIS.pose}`, lift: tapHop() };
+  if (VIS.phase === 'stay' && !VIS.mv) return { key: `visitor.squirrel|${TT - VIS.hopAt < 0.35 ? 'hop1' : VIS.pose}`, lift: tapHop() };
   const u = (TT * 2.6) % 1; return { key: `visitor.squirrel|${u < 0.35 ? 'hop0' : 'hop1'}`, lift: u < 0.35 ? 0 : 12 * Math.sin(Math.PI * (u - 0.35) / 0.65) };
 }
 const tapHop = () => { const u = (TT - VIS.hopAt) / 0.35; return u >= 0 && u < 1 ? 10 * Math.sin(Math.PI * u) : 0; };

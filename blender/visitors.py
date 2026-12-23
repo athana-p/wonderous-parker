@@ -202,7 +202,7 @@ def stash(parent_at, n):
 SQ = dict(fur='#c97338', dark='#9a5228', light='#f8e6cc', tail='#d4844a', nut='#8a5a2e')
 
 
-def sq_head(G, loc, rot, closed=False, nibble=False):
+def sq_head(G, loc, rot, closed=False, nibble=False, mouth=False):
     H = empty('pp_sqHead', loc, G, rot)
     hm = blob('pp_sqHeadM', [('ell', (0, 0, 0), (0.085, 0.085, 0.08)), ('ell', (0, 0.06, -0.025), (0.06, 0.06, 0.05)),
                              ('ell', (0.05, 0.035, -0.03), (0.05, 0.05, 0.045)), ('ell', (-0.05, 0.035, -0.03), (0.05, 0.05, 0.045))], None, parent=H)
@@ -217,7 +217,8 @@ def sq_head(G, loc, rot, closed=False, nibble=False):
         nz = tip.z - 0.01; o.line([(0, nz), (0, nz - 0.01)], 0.004, LINE)
         for sx in (-1, 1): o.arc(sx * 0.01, nz - 0.006, 0.01, 15, 165, 0.004, LINE, rz=0.008)
         if nibble: o.ell(0, nz - 0.02, 0.008, 0.006, (150, 70, 78, 255))
-    hm.data.materials.append(face_decal('sq_face' + ('C' if closed else 'O') + ('N' if nibble else ''), (0, -0.01, 0.2, 0.18), draw, SQ['fur']))
+        if mouth: o.ell(0, nz - 0.024, 0.014, 0.012, (120, 52, 60, 255)); o.ell(0, nz - 0.03, 0.008, 0.005, (226, 120, 130, 255))   # (scolding: chattering, mouth open)
+    hm.data.materials.append(face_decal('sq_face' + ('C' if closed else 'O') + ('N' if nibble else '') + ('M' if mouth else ''), (0, -0.01, 0.2, 0.18), draw, SQ['fur']))
     for sx in (-1, 1):
         e = empty('pp_sqEar', (sx * 0.05, -0.01, 0.06), H, (-0.05, sx * 0.2, 0))
         ear_shape(0.03, 0.07, 0.025, 'pp_sqEarO', skin('sqFur', SQ['fur']), e)
@@ -239,10 +240,56 @@ def sq_tail(G, pts, r):
     blob('pp_sqTail', els, mat('sqTail', vinyl, SQ['tail'], rough=0.9, sub=0.35, coat=0, sheen=1.0, fuzz=0.25), parent=G)
 
 
+def squirrel_life(G, pose, fur, light, dark):
+    """the squirrel at home with Parker (the user's wish, 2026-12-23): loaf (lying flat, tail over its back), curl (asleep in
+    a ball, tail wrapped round), groom (sitting, washing its face), stand (up on its hind legs, looking round), scold (sitting
+    up, chattering, tail flicked up high), dig (nose down, scrabbling at the ground)"""
+    if pose == 'loaf':
+        blob('pp_sqBody', [('ell', (0, -0.01, 0.065), (0.08, 0.13, 0.062)), ('ell', (0, -0.08, 0.06), (0.07, 0.06, 0.055))], fur, parent=G)
+        blob('pp_sqBelly', [('ell', (0, 0.06, 0.045), (0.05, 0.05, 0.035))], light, parent=G)
+        for sx in (-1, 1): ball('pp_sqFoot', fur, (sx * 0.035, 0.15, 0.016), 0.022, G, (1, 1.6, 0.6))
+        sq_tail(G, [(0, -0.13, 0.07), (0, -0.16, 0.14), (0, -0.11, 0.2), (0, -0.03, 0.21), (0, 0.04, 0.18)], [0.05, 0.065, 0.072, 0.065, 0.05])
+        sq_head(G, (0, 0.12, 0.1), (0.15, 0, -0.2))
+    elif pose == 'curl':
+        blob('pp_sqBody', [('ell', (0, -0.02, 0.085), (0.12, 0.12, 0.085))], fur, parent=G)
+        sq_tail(G, [(-0.08, -0.1, 0.07), (-0.13, 0.0, 0.1), (-0.1, 0.09, 0.13), (-0.03, 0.13, 0.15), (0.03, 0.12, 0.16)], [0.06, 0.07, 0.072, 0.065, 0.052])
+        sq_head(G, (0.05, 0.09, 0.09), (0.35, -0.25, -0.9), closed=True)
+        for sx in (-1, 1): ball('pp_sqFoot', fur, (0.02 + sx * 0.03, 0.15, 0.02), 0.02, G, (1, 1.4, 0.7))
+    elif pose == 'dig':
+        blob('pp_sqBody', [('ell', (0, -0.02, 0.1), (0.075, 0.11, 0.075), (-0.45, 0, 0)), ('ell', (0, -0.08, 0.07), (0.07, 0.07, 0.06))], fur, parent=G)
+        for sx in (-1, 1):
+            ball('pp_sqFoot', dark, (sx * 0.055, -0.06, 0.012), 0.026, G, (1, 2.0, 0.5))
+            tube('pp_sqLegF', [(sx * 0.035, 0.06, 0.1), (sx * 0.04, 0.12, 0.04), (sx * 0.035, 0.15, 0.012)], 0.016, fur, G)
+        sq_tail(G, [(0, -0.12, 0.12), (0, -0.18, 0.22), (0, -0.17, 0.33), (0, -0.11, 0.41), (0, -0.04, 0.43)], [0.05, 0.065, 0.075, 0.07, 0.055])
+        sq_head(G, (0, 0.13, 0.07), (0.6, 0, -0.15))
+        for k in range(5): ball('pp_sqDirt', mat('sqDirt', felt, '#8a6a4a', sheen=0.3), (0.06 * math.cos(k * 1.3), 0.2 + 0.02 * k, 0.01), 0.012 + 0.004 * (k % 2), G)
+    else:                                   # the sitting-up ones: groom, stand, scold
+        tall = 0.05 if pose == 'stand' else 0.0
+        blob('pp_sqBody', [('ell', (0, 0, 0.16 + tall), (0.08, 0.075, 0.125 + tall * 0.6), (-0.05, 0, 0)), ('ell', (0.055, -0.02, 0.06), (0.055, 0.09, 0.065)), ('ell', (-0.055, -0.02, 0.06), (0.055, 0.09, 0.065))], fur, parent=G)
+        blob('pp_sqBelly', [('ell', (0, 0.045, 0.16 + tall), (0.058, 0.048, 0.1 + tall * 0.6), (-0.05, 0, 0))], light, parent=G)
+        for sx in (-1, 1): ball('pp_sqFoot', dark, (sx * 0.055, 0.06, 0.012), 0.026, G, (1, 2.0, 0.5))
+        if pose == 'scold':                 # tail flicked up high in an S, fluffed
+            sq_tail(G, [(0, -0.08, 0.06), (0, -0.15, 0.16), (0, -0.14, 0.3), (0, -0.08, 0.42), (0, -0.1, 0.53), (0, -0.17, 0.58)], [0.055, 0.075, 0.085, 0.085, 0.075, 0.06])
+        else:
+            sq_tail(G, [(0, -0.08, 0.05), (0, -0.16, 0.12), (0, -0.19, 0.24), (0, -0.17, 0.36), (0, -0.11, 0.45), (0, -0.04, 0.48), (0, 0.01, 0.46)], [0.05, 0.065, 0.078, 0.082, 0.075, 0.06, 0.045])
+        hz = 0.34 + tall * 1.6
+        if pose == 'groom':                 # both paws up at its face, eyes shut
+            for sx in (-1, 1): tube('pp_sqArm', [(sx * 0.05, 0.05, 0.25), (sx * 0.05, 0.12, 0.29), (sx * 0.03, 0.16, hz - 0.045)], 0.017, fur, G); ball('pp_sqPaw', fur, (sx * 0.028, 0.165, hz - 0.04), 0.02, G)
+            sq_head(G, (0, 0.035, hz), (0.15, 0, -0.25), closed=True)
+        elif pose == 'stand':               # paws tucked at its chest, head up, looking round
+            for sx in (-1, 1): tube('pp_sqArm', [(sx * 0.05, 0.05, 0.26 + tall), (sx * 0.035, 0.09, 0.22 + tall), (sx * 0.02, 0.1, 0.205 + tall)], 0.016, fur, G)
+            sq_head(G, (0, 0.03, hz), (-0.2, 0, -0.45))
+        else:                               # scold: paws out in front, mouth open
+            for sx in (-1, 1): tube('pp_sqArm', [(sx * 0.05, 0.05, 0.25), (sx * 0.05, 0.11, 0.23), (sx * 0.045, 0.14, 0.24)], 0.016, fur, G)
+            sq_head(G, (0, 0.035, hz), (-0.1, 0, -0.3), mouth=True)
+    return G
+
+
 def squirrel(at, pose='sit', heading=-112.0):
     """pose: sit (upright, a nut held to its chest) | nibble (the nut at its mouth, eyes shut) | hop0 (crouched) | hop1 (mid-leap)"""
     G = group('squirrel', at); G.rotation_euler = (0, 0, math.radians(heading))
     fur, light, dark = skin('sqFur', SQ['fur']), skin('sqLight', SQ['light']), skin('sqDark', SQ['dark'])
+    if pose in ('loaf', 'curl', 'groom', 'stand', 'scold', 'dig'): return squirrel_life(G, pose, fur, light, dark)
     if pose.startswith('hop'):
         up = pose == 'hop1'; z0 = 0.09 if up else 0.0
         if up:
@@ -391,7 +438,7 @@ def catalog():
     """name -> (builder, box half-width, height, size)"""
     C = {}
     for p in ('sit', 'blink', 'swat', 'eat', 'walk0', 'walk1'): C['cat_' + p] = (lambda at, p=p: cat(at, p), 0.55, 1.0)
-    for p in ('sit', 'nibble', 'hop0', 'hop1'): C['squirrel_' + p] = (lambda at, p=p: squirrel(at, p), 0.55, 0.65)
+    for p in ('sit', 'nibble', 'hop0', 'hop1', 'loaf', 'curl', 'groom', 'stand', 'scold', 'dig'): C['squirrel_' + p] = (lambda at, p=p: squirrel(at, p), 0.55, 0.65)
     for f in range(4): C[f'sparrow{f}'] = (lambda at, f=f: sparrow(at, f), 0.3, 0.32)
     C['sparrow4'] = (lambda at: sparrow(at, 0, closed=True), 0.3, 0.32)          # standing, a blink
     for s in ('empty', 'in', 'sing', 'sleep', 'look'): C['nest_' + s] = (lambda at, s=s: nest(at, s), 0.3, 0.34)

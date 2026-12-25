@@ -584,12 +584,219 @@ def fpstocking(at):
     tube('fp_fpstLoop', [(0, 0, -1 * s), (0, 0, 2 * s)], 0.6 * s, F('fpstRed', '#c8322e', '#b82a28', sheen=0.8), G)
     return G
 
+
+# ================= more furniture (the user's wish, 2026-12-25: more to arrange) =================
+def _plane(name, m, c, w, h, G, y=-0.02):
+    bpy.ops.mesh.primitive_plane_add(size=1); pl = bpy.context.object; pl.name = 'fp_' + name
+    pl.data.materials.append(m); pl.rotation_euler = (math.pi / 2, 0, 0); pl.scale = (w, h, 1); setp(pl, G); pl.location = (c[0], y, c[1])
+    return pl
+
+
+def rockingchair(at):
+    """a wooden rocking chair with a knitted blanket over its back (his: he lies down beside it)"""
+    G = _g('rockingchair', at); s = U; wd = Wd('rock', '#b8834f', '#a5743f', 8, 'Z'); wd2 = Wd('rockS', '#c99358', '#b58048', 8, 'X')
+    for sx in (-1, 1):                                       # the rockers: two curved runners, front to back
+        tube('fp_rocker', [(sx * 22 * s, -0.17 + 0.34 * k / 10, (2.2 + ((k - 5) / 5) ** 2 * 7) * s) for k in range(11)], 2.2 * s, wd, G)
+        for (y, z0) in ((-0.1, 6), (0.1, 6)): tube('fp_rockLeg', [(sx * 22 * s, y, z0 * s), (sx * 22 * s, y * 0.9, 38 * s)], 2 * s, wd, G)
+        tube('fp_rockArm', [(sx * 23 * s, -0.13, 56 * s), (sx * 23 * s, 0.1, 58 * s)], 2.2 * s, wd, G)
+        tube('fp_rockArmP', [(sx * 23 * s, -0.11, 39 * s), (sx * 23 * s, -0.12, 56 * s)], 1.8 * s, wd, G)
+    box('rockSeat', wd2, (0, 0, 40 * s), (48 * s, 0.26, 4 * s), G, bevel=0.008)
+    for sx in (-1, 1): tube('fp_rockPost', [(sx * 21 * s, 0.13, 40 * s), (sx * 20 * s, 0.17, 92 * s)], 2.2 * s, wd, G)
+    box('rockTop', wd2, (0, 0.17, 90 * s), (46 * s, 0.03, 6 * s), G, bevel=0.008)
+    for x in (-12, -4, 4, 12): box('rockSlat', wd2, (x * s, 0.155, 66 * s), (4 * s, 0.02, 44 * s), G, bevel=0.004)
+    # the blanket: draped over the back and down onto the seat, cream with red and mint bands
+    def paint(im, dr):
+        W, H = 128, 256; dr.rectangle((0, 0, W, H), fill=(248, 238, 220, 255))
+        for k, col in ((40, (232, 110, 96, 255)), (120, (156, 206, 186, 255)), (200, (232, 110, 96, 255))): dr.rectangle((0, k, W, k + 14), fill=col)
+        for y in range(0, H, 6): dr.line((0, y, W, y), fill=(255, 255, 255, 60), width=1)
+    cm = pil_mat('rockBlanket', (128, 256), paint, sheen=1.0)
+    bpy.ops.mesh.primitive_plane_add(size=1); pl = bpy.context.object; pl.name = 'fp_rockBlanket'; pl.data.materials.append(cm)
+    pl.scale = (40 * s, 60 * s, 1); setp(pl, G); pl.location = (2 * s, 0.13, 70 * s); pl.rotation_euler = (math.pi / 2 - 0.15, 0, 0.06)
+    sub = pl.modifiers.new('sub', 'SUBSURF'); sub.subdivision_type = 'SIMPLE'; sub.levels = sub.render_levels = 3
+    sol = pl.modifiers.new('sol', 'SOLIDIFY'); sol.thickness = 0.012
+    return G
+
+
+def beanbag(at):
+    """a big slouchy felt beanbag he can curl up on: wide at the bottom, a soft hump at the back, gathered seams up to the top"""
+    G = _g('beanbag', at); s = U; m = F('beanbag', '#e2a95a', '#d69c4e', sheen=0.9, bump=0.4)
+    blobs('bbBody', m, [('ell', (0, 0, 15 * s), (46 * s, 0.32, 16 * s)), ('ell', (0, 0.1, 30 * s), (34 * s, 0.2, 18 * s)), ('ell', (0, 0.12, 42 * s), (20 * s, 0.12, 9 * s))], G, res=0.01)
+    for k, a in enumerate((-0.9, -0.3, 0.3, 0.9)):              # seams gathered towards the top
+        tube('fp_bbSeam', [(math.sin(a) * 44 * s, -0.27 * math.cos(a), 6 * s), (math.sin(a) * 30 * s, -0.2 * math.cos(a), 28 * s), (math.sin(a) * 10 * s, 0.02, 47 * s)], 0.7 * s, F('bbSeam', '#c98a3e'), G)
+    ball('fp_bbTop', F('bbSeam', '#c98a3e'), (0, 0.06, 48 * s), 3 * s, G, (1, 1, 0.6))
+    return G
+
+
+def toypiano(at):
+    """a little upright piano: keys, a music stand with a page of notes, round knobs (small things stand on top: 62 up)"""
+    G = _g('toypiano', at); s = U; D = 0.3
+    body = Wd('piano', '#d85a52', '#c84c46', 7, 'Z'); top = Wd('pianoT', '#e66a60', '#d85a52', 7, 'X')
+    box('pnBody', body, (0, 0.03, 34 * s), (76 * s, D - 0.06, 58 * s), G, bevel=0.01)
+    box('pnTop', top, (0, 0.03, 63 * s), (80 * s, D - 0.03, 4 * s), G, bevel=0.008)
+    box('pnShelf', top, (0, -0.13, 30 * s), (78 * s, 0.14, 4 * s), G, bevel=0.006)
+    for k in range(13): box('pnKey', F('pnKey', '#fbf8f0', sheen=0.3), ((-33 + k * 5.5) * s, -0.18, 32.6 * s), (5 * s, 0.11, 1.6 * s), G, bevel=0.002)
+    for k in (0, 1, 3, 4, 5, 7, 8, 10, 11): box('pnKeyB', F('pnKeyB', '#3a2e2e', sheen=0.2), ((-30.25 + k * 5.5) * s, -0.15, 34 * s), (3 * s, 0.06, 1.4 * s), G, bevel=0.002)
+    for sx in (-1, 1): box('pnLeg', body, (sx * 34 * s, -0.12, 14 * s), (5 * s, 0.05, 28 * s), G, bevel=0.006)
+    box('pnStand', top, (0, -0.07, 47 * s), (36 * s, 0.02, 14 * s), G, rot=(0.2, 0, 0), bevel=0.004)
+    def paint(im, dr):
+        dr.rectangle((0, 0, 120, 60), fill=(253, 248, 236, 255))
+        for y in (14, 26, 38, 50):
+            for k in range(5): dr.line((8, y - 8 + k * 2, 112, y - 8 + k * 2), fill=(150, 130, 120, 255), width=1)
+        for (x, y) in ((22, 8), (40, 12), (60, 6), (82, 10), (30, 34), (54, 38), (90, 32)): dr.ellipse((x - 3, y - 2, x + 3, y + 2), fill=(70, 50, 50, 255)); dr.line((x + 3, y, x + 3, y - 10), fill=(70, 50, 50, 255), width=1)
+    _plane('pnSheet', pil_mat('pnSheet', (120, 60), paint, sheen=0.3), (0, 48 * s), 30 * s, 12 * s, G, y=-0.085).rotation_euler = (math.pi / 2 + 0.2, 0, 0)
+    for sx in (-1, 1): ball('fp_pnKnob', F('pnKnob', '#f5c04a'), (sx * 30 * s, -0.12, 52 * s), 2.4 * s, G)
+    return G
+
+
+def globe(at):
+    """a globe on a wooden stand, a brass ring round it (the places he's been are on the wall map)"""
+    G = _g('globe', at); s = U; wd = Wd('globeS', '#a8703f', '#96643a', 8, 'Z')
+    prim('cyl', 'fp_glFoot', wd, (0, 0, 2 * s), (16 * s, 16 * s, 2 * s), parent=G, vertices=32, bevel=0.004)
+    tube('fp_glPole', [(0, 0, 3 * s), (0, 0, 30 * s)], 2.2 * s, wd, G)
+    def paint(im, dr):
+        W, H = 256, 128; dr.rectangle((0, 0, W, H), fill=(120, 180, 222, 255))
+        for poly in ([(30, 20), (70, 15), (90, 40), (75, 55), (60, 70), (45, 50)], [(70, 75), (90, 72), (95, 100), (80, 118)], [(120, 20), (150, 15), (160, 35), (140, 45), (125, 40)],
+                     [(125, 50), (150, 48), (160, 75), (145, 100), (130, 80)], [(160, 18), (220, 15), (235, 40), (200, 55), (175, 50)], [(200, 85), (225, 82), (230, 98), (205, 100)]):
+            dr.polygon(poly, fill=(190, 214, 150, 255))
+        for y in range(0, H, 16): dr.line((0, y, W, y), fill=(255, 255, 255, 50), width=1)
+    gm = pil_mat('globe', (256, 128), paint, sheen=0.4, rough=0.5)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=48, ring_count=24, radius=22 * s); sp = bpy.context.object; sp.name = 'fp_glBall'
+    for p_ in sp.data.polygons: p_.use_smooth = True
+    nt = gm.node_tree; tc = [n for n in nt.nodes if n.type == 'TEX_COORD'][0]; im_ = [n for n in nt.nodes if n.type == 'TEX_IMAGE'][0]
+    for l in list(nt.links):
+        if l.to_node == im_ and l.to_socket.name == 'Vector': nt.links.remove(l)
+    nt.links.new(tc.outputs['UV'], im_.inputs['Vector'])
+    sp.data.materials.append(gm); setp(sp, G); sp.location = (0, 0, 54 * s); sp.rotation_euler = (0.41, 0, 2.4)
+    prim('torus', 'fp_glRing', F('glRing', '#d9a84a', sheen=0.6), (0, 0, 54 * s), (1, 1, 1), (0.41, math.pi / 2, 0), G, major_radius=25 * s, minor_radius=1.2 * s, major_segments=48, minor_segments=8)
+    return G
+
+
+def suitcases(at):
+    """three old suitcases stacked up, straps and stickers from his trips (small things stand on top: 58 up)"""
+    G = _g('suitcases', at); s = U; z = 0
+    for k, (w, h, col, col2) in enumerate(((68, 22, '#8a5a3c', '#7a4e33'), (56, 20, '#4f7fa8', '#436f96'), (44, 16, '#c9824a', '#b97540'))):
+        c = (k * 3 * s * (1 if k % 2 else -1), 0.02 * k, (z + h / 2) * s)
+        box('scCase', F('sc' + col, col, col2, sheen=0.5), c, (w * s, 0.26 - 0.04 * k, h * s), G, bevel=0.012)
+        for sx in (-1, 1): box('scStrap', F('scStrap', '#5a3a2a', sheen=0.3), (c[0] + sx * w * 0.28 * s, c[1] - (0.13 - 0.02 * k) - 0.002, c[2]), (4 * s, 0.006, h * s + 0.002), G, bevel=0.0)
+        for j, (dx, dz, sc) in enumerate(((-0.12, 0.15, '#f5c04a'), (0.12, -0.12, '#fbf3e4'), (0.02, 0.2, '#e86a5a'))):
+            if (k + j) % 2 == 0: prim('cyl', 'fp_scSticker', F('scSt' + sc, sc, sheen=0.3), (c[0] + dx * w * s, c[1] - (0.13 - 0.02 * k) - 0.004, c[2] + dz * h * s), (5 * s, 0.002, 5 * s), (math.pi / 2, 0, 0), G, vertices=20)
+        z += h
+    tube('fp_scHandle', [(-6 * s, 0.04, (z) * s), (-4 * s, 0.04, (z + 5) * s), (4 * s, 0.04, (z + 5) * s), (6 * s, 0.04, z * s)], 1.2 * s, F('scStrap', '#5a3a2a', sheen=0.3), G)
+    return G
+
+
+def toychest(at):
+    """a painted wooden toy chest, its lid propped open, a ball, a rope toy and a little duck peeping over the edge"""
+    G = _g('toychest', at); s = U; D = 0.3
+    box('tcBody', Wd('tcBody', '#7fb0c8', '#6fa0b8', 6, 'X'), (0, 0, 20 * s), (72 * s, D, 40 * s), G, bevel=0.01)
+    for z in (6, 34): box('tcBand', F('tcBand', '#f5c04a', sheen=0.4), (0, -D / 2 - 0.003, z * s), (72 * s, 0.008, 3 * s), G, bevel=0.0)
+    pawish = [(0, 0, 3.2), (-3.6, 4, 1.4), (-1.2, 5.4, 1.4), (1.2, 5.4, 1.4), (3.6, 4, 1.4)]
+    for (x, z, r) in pawish: prim('cyl', 'fp_tcPaw', F('tcPaw', '#fbf3e4'), (x * s, -D / 2 - 0.006, (18 + z) * s), (r * s, 0.003, r * s), (math.pi / 2, 0, 0), G, vertices=20)
+    box('tcLid', Wd('tcLid', '#8fc0d6', '#7fb0c8', 6, 'X'), (0, D / 2 + 0.03, 52 * s), (74 * s, 0.04, 30 * s), G, rot=(-0.35, 0, 0), bevel=0.01)
+    ball('fp_tcBall', F('tcBall', '#e8604c', sheen=0.8), (-18 * s, 0.0, 42 * s), 9 * s, G)
+    for k in range(4): ball('fp_tcRope', F('tcRope', '#f3e3c8' if k % 2 else '#e8604c', sheen=0.6), ((2 + k * 4) * s, 0.02, (41 + k * 1.5) * s), 3.4 * s, G)
+    blobs('tcDuck', F('tcDuck', '#f5d04a', sheen=0.8), [('ell', (18 * s, 0.0, 43 * s), (8 * s, 0.06, 6 * s)), ('ball', (21 * s, -0.03, 50 * s), 5 * s)], G, res=0.006)
+    prim('cone', 'fp_tcBeak', F('tcBeak', '#f08a3c'), (24 * s, -0.08, 49.5 * s), (1, 1, 1), (-math.pi / 2, 0, 0), G, radius1=1.8 * s, depth=4 * s, vertices=12)
+    for x in (19, 23): ball('fp_tcEye', F('tcEye', '#3a2e2e'), (x * s, -0.075, 51.5 * s), 0.8 * s, G)
+    return G
+
+
+def orangetree(at):
+    """a little potted orange tree, round and full, hung with oranges"""
+    G = _g('orangetree', at); s = U; r = random.Random(77)
+    prim('cone', 'fp_otPot', F('otPot', '#c97a52', '#b86c46', sheen=0.4), (0, 0, 13 * s), (1, 1, 1), parent=G, radius1=15 * s, radius2=19 * s, depth=26 * s, vertices=32)
+    prim('torus', 'fp_otRim', F('otRim', '#d98b62'), (0, 0, 26 * s), (1, 1, 0.6), parent=G, major_radius=19 * s, minor_radius=2.2 * s, major_segments=32, minor_segments=8)
+    prim('cyl', 'fp_otSoil', F('otSoil', '#6e4a32'), (0, 0, 25 * s), (18 * s, 18 * s, 1 * s), parent=G, vertices=32)
+    tube('fp_otTrunk', [(0, 0, 25 * s), (1 * s, 0, 50 * s), (0, 0, 70 * s)], 2.6 * s, Wd('otTrunk', '#7a5236', '#6a4630', 10, 'Z'), G)
+    leaves = [('ball', (r.uniform(-18, 18) * s, r.uniform(-0.1, 0.1), (84 + r.uniform(-14, 18)) * s), (13 + r.uniform(-2, 4)) * s) for _ in range(9)]
+    blobs('otCrown', F('otLeaf', '#4f8a4a', '#3f7a3e', sheen=0.6, bump=0.6), leaves, G, res=0.008)
+    for k in range(9):
+        a = r.uniform(0, math.tau); h = r.uniform(70, 104)
+        ball('fp_otOrange', F('otOr', '#f39a2a', sheen=0.7), (math.cos(a) * 22 * s, -abs(math.sin(a)) * 0.16 - 0.04, h * s), 3.6 * s, G)
+    return G
+
+
+def worldmap(at):
+    """a framed map of the world on the wall (the page pins a little red flag on every place he's been)"""
+    G = _g('worldmap', at); s = UW; MW, MH = 84, 46
+    def paint(im, dr):
+        W, H = 336, 184; k = W / 360; dr.rectangle((0, 0, W, H), fill=(214, 232, 238, 255))
+        land = (236, 224, 190, 255)
+        # rough continents on an equirectangular map, lon -180..180, lat 80..-60 (y = (80 - lat) / 140)
+        P = lambda lon, lat: ((lon + 180) * k, (80 - lat) / 140 * H)
+        for poly in ([(-165, 70), (-60, 72), (-55, 50), (-80, 25), (-105, 20), (-125, 40), (-150, 60)],      # North America
+                     [(-80, 10), (-35, -5), (-40, -25), (-70, -55), (-75, -15)],                             # South America
+                     [(-10, 70), (40, 70), (60, 45), (30, 35), (-10, 36)],                                    # Europe
+                     [(-17, 30), (35, 30), (50, 10), (40, -15), (20, -35), (10, -5), (-15, 10)],              # Africa
+                     [(40, 70), (180, 70), (145, 45), (120, 20), (100, 8), (75, 8), (60, 25), (45, 40)],     # Asia
+                     [(113, -20), (153, -25), (146, -40), (115, -35)],                                        # Australia
+                     [(166, -45), (178, -37), (175, -47)], [(130, 33), (142, 40), (140, 35)], [(-25, 65), (-14, 66), (-18, 63)]):
+            dr.polygon([P(*q) for q in poly], fill=land, outline=(206, 190, 150, 255))
+        for lat in (60, 30, 0, -30): dr.line((0, P(0, lat)[1], W, P(0, lat)[1]), fill=(255, 255, 255, 110), width=1)
+        for lon in range(-150, 180, 30): dr.line((P(lon, 0)[0], 0, P(lon, 0)[0], H), fill=(255, 255, 255, 110), width=1)
+    cm = pil_mat('worldmap', (336, 184), paint, sheen=0.3)
+    _plane('wmPaper', cm, (0, -(8 + MH / 2) * s), MW * s, MH * s, G, y=-0.03)
+    outer = [(-(MW / 2 + 4) * s, -(MH + 12) * s), ((MW / 2 + 4) * s, -(MH + 12) * s), ((MW / 2 + 4) * s, -4 * s), (-(MW / 2 + 4) * s, -4 * s)]
+    fr = shape_prism('fp_wmFrame', outer, 0.025, Wd('wmFrame', '#7a5236', '#6a4630', 10, 'X'), G, (0, -0.02, 0), bevel=0.004)
+    cut = _rbox('fp_wmCut', None, (0, -0.03, -(8 + MH / 2) * s), (MW * s, 0.2, MH * s), G, bevel=0.0); cut.hide_render = True
+    m_ = fr.modifiers.new('win', 'BOOLEAN'); m_.operation = 'DIFFERENCE'; m_.object = cut; m_.solver = 'EXACT'
+    ball('fp_nail', F('nail', '#5b4a40'), (0, -0.01, 1 * s), 1.8 * s, G)
+    tube('fp_wmString', [(-30 * s, -0.02, -4 * s), (0, -0.02, 1 * s), (30 * s, -0.02, -4 * s)], 0.0025, F('string', '#5b4a40'), G)
+    return G
+WORLDMAP_WIN = (-42, 8, 84, 46)          # the map itself (paper units, y down from the nail): lon -180..180, lat 80..-60
+
+
+def portrait(at):
+    """an oval gold frame, a painted backdrop in it (the page paints Parker himself in, in whatever he's wearing)"""
+    G = _g('portrait', at); s = UW
+    def paint(im, dr):
+        dr.ellipse((0, 0, 160, 200), fill=(150, 120, 110, 255)); dr.ellipse((10, 10, 150, 190), fill=(186, 152, 130, 255)); dr.ellipse((30, 20, 130, 140), fill=(206, 176, 150, 255))
+    _plane('ptCanvas', pil_mat('ptCanvas', (160, 200), paint, sheen=0.4), (0, -30 * s), 40 * s, 50 * s, G, y=-0.028)
+    pts = [(math.cos(k / 40 * math.tau) * 24 * s, -30 * s + math.sin(k / 40 * math.tau) * 30 * s) for k in range(41)]
+    tube('fp_ptFrame', [(x, -0.03, z) for x, z in pts], 3.6 * s, F('ptGold', '#d9a84a', '#c8963a', sheen=0.8), G)
+    for k in range(12): a = k / 12 * math.tau; ball('fp_ptBead', F('ptGoldL', '#f0c868', sheen=0.8), (math.cos(a) * 24 * s, -0.045, -30 * s + math.sin(a) * 30 * s), 1.6 * s, G)
+    ball('fp_ptBow', F('ptBow', '#c84c46', sheen=0.6), (0, -0.04, 1 * s), 3 * s, G, (1.6, 0.6, 0.8))
+    ball('fp_nail', F('nail', '#5b4a40'), (0, -0.01, 3 * s), 1.8 * s, G)
+    # the canvas mask: we leave it blank in the page's own oval (a painted Parker goes in it)
+    return G
+PORTRAIT_WIN = (0, 30, 20, 25)           # the oval (paper units from the nail): middle x, middle y down, half-width, half-height
+
+
+def bunting(at):
+    """a string of felt pennants across the wall"""
+    G = _g('bunting', at); s = UW; cols = ['#e8604c', '#f5c04a', '#7fb0c8', '#8fcf9a', '#f3a6b8', '#b49ae0']
+    pts = [((-50 + k * 10) * s, -0.02, -(0.012 * (k - 5) ** 2 * -1 + 0.3) * s * 20 - 6 * s * math.sin(k / 10 * math.pi)) for k in range(11)]
+    tube('fp_buString', pts, 0.6 * s, F('buStr', '#8a7060'), G)
+    for k in range(10):
+        a, b = pts[k], pts[k + 1]; mx, mz = (a[0] + b[0]) / 2, (a[2] + b[2]) / 2
+        shape_prism('fp_buFlag', [(a[0] + 0.6 * s, a[2]), (b[0] - 0.6 * s, b[2]), (mx, mz - 12 * s)], 0.004, F('bu' + cols[k % 6], cols[k % 6], sheen=0.8), G, (0, -0.022, 0), bevel=0.0015)
+    for x in (-50, 50): ball('fp_nail', F('nail', '#5b4a40'), (x * s, -0.01, pts[0 if x < 0 else -1][2]), 1.6 * s, G)
+    return G
+
+
+def corkboard(at):
+    """a cork board in a wooden frame, pinned with notes (the page pins three of his postcards on it)"""
+    G = _g('corkboard', at); s = UW; BW, BH = 64, 44
+    def paint(im, dr):
+        r = random.Random(5); dr.rectangle((0, 0, 256, 176), fill=(206, 160, 108, 255))
+        for _ in range(900): x, y = r.uniform(0, 256), r.uniform(0, 176); dr.point((x, y), fill=(176, 128, 80, 255))
+    _plane('cbCork', pil_mat('cbCork', (256, 176), paint, sheen=0.4), (0, -(6 + BH / 2) * s), BW * s, BH * s, G, y=-0.026)
+    for (x0, z0, x1, z1) in ((-BW / 2 - 3, -4, BW / 2 + 3, -7), (-BW / 2 - 3, -(BH + 6), BW / 2 + 3, -(BH + 9)), (-BW / 2 - 3, -4, -BW / 2, -(BH + 9)), (BW / 2, -4, BW / 2 + 3, -(BH + 9))):
+        box('cbFrame', Wd('cbFrame', '#b57a4a', '#a06a40', 10, 'X'), ((x0 + x1) / 2 * s, -0.03, (z0 + z1) / 2 * s), (abs(x1 - x0) * s, 0.02, abs(z1 - z0) * s), G, bevel=0.003)
+    for (x, z, col) in ((20, -12, '#fbe98a'), (-24, -38, '#f8c8d0')): box('cbNote', F('cbN' + col, col, sheen=0.3), (x * s, -0.03, z * s), (12 * s, 0.003, 10 * s), G, (0, 0.12, 0), bevel=0.0)
+    ball('fp_nail', F('nail', '#5b4a40'), (0, -0.01, 1 * s), 1.8 * s, G)
+    return G
+CORK_WIN = (-32, 6, 64, 44)              # the cork (paper units from the nail)
+
 CATALOG = {
     'bed': (bed, 'floor', (80, 60, 8)), 'cushion': (cushion, 'floor', (44, 30, 8)), 'rug': (rug, 'flat', (92, 20, 20)),
     'plant': (plant, 'floor', (48, 116, 8)), 'floorlamp': (floorlamp, 'floor', (28, 152, 8)), 'lowtable': (lowtable, 'floor', (48, 40, 8)),
     'bookcase': (bookcase, 'floor', (36, 120, 8)), 'wardrobe': (wardrobe, 'floor', (42, 150, 8)), 'sqnest': (stump, 'floor', (38, 56, 8)),
     'catbed': (catbed, 'floor', (50, 36, 8)),
     'fireplace': (fireplace, 'floor', (56, 108, 10)), 'fpstocking': (fpstocking, 'wall', (12, 4, 32)),
+    'rockingchair': (rockingchair, 'floor', (32, 96, 8)), 'beanbag': (beanbag, 'floor', (48, 50, 8)), 'toypiano': (toypiano, 'floor', (44, 70, 8)),
+    'globe': (globe, 'floor', (28, 86, 8)), 'suitcases': (suitcases, 'floor', (38, 64, 8)), 'toychest': (toychest, 'floor', (42, 66, 8)), 'orangetree': (orangetree, 'floor', (36, 112, 8)),
+    'worldmap': (worldmap, 'wall', (50, 6, 62)), 'portrait': (portrait, 'wall', (30, 8, 64)), 'bunting': (bunting, 'wall', (54, 6, 26)), 'corkboard': (corkboard, 'wall', (38, 6, 56)),
     'shelfL': (lambda at: shelf(at, 80), 'wall', (88, 4, 22)), 'shelfS': (lambda at: shelf(at, 48), 'wall', (56, 4, 22)),
     'clock': (clock, 'wall', (24, 8, 48)), 'tapestry': (tapestry, 'wall', (34, 14, 84)), 'frame': (frame, 'wall', (40, 6, 60)),
     'book': (book, 'small', (22, 46, 4)),

@@ -42,8 +42,8 @@ ROOMS = {
     3: dict(w=640, door=dict(x=72, w=58, h=124, col='#5b8ed1', colD='#3f6fb0'), windows=[dict(x=252, w=100, h=88, top=100), dict(x=444, w=100, h=88, top=100)], lamp=348,
             wall='cream', floor='honey', side='siding', roof='#e8604c', roofD='#c94b3b', peak=110),
 }
-WALLS = ('logs', 'cream', 'stripe', 'gingham', 'paw')
-FLOORS = ('planks', 'honey', 'herring', 'checker', 'terra')
+WALLS = ('logs', 'cream', 'stripe', 'gingham', 'paw', 'daisy', 'starry', 'bones', 'clouds')
+FLOORS = ('planks', 'honey', 'herring', 'checker', 'terra', 'oak', 'cocoa', 'hex', 'plaid')
 WALL_H = 292 / KB                      # back wall, floor to the ceiling ledge (C + 8)
 LEDGE = 0.32                           # the ceiling ledge / attic floor reaches this far out from the back wall
 WAIN = 64 / KB                         # the panelling along the bottom of a papered wall
@@ -148,6 +148,47 @@ def wallpaper(style, tex_dir):
                 dr.ellipse((cx - 8, cy - 2, cx + 8, cy + 10), fill=_hex(col))
                 for dx, dy in ((-10, -6), (-4, -11), (4, -11), (10, -6)): dr.ellipse((cx + dx - 3.4, cy + dy - 4, cx + dx + 3.4, cy + dy + 4), fill=_hex(col))
         return _pil_tile(path, (2 * P, 2 * P), paint), (0.38, 0.38), ('#efcbc2', '#e0afa4')
+    # (2026-12-25, the user's wish: four more) mint with little daisies · a night sky with stars and moons · cream with bones
+    # and hearts · pale lilac with clouds
+    if style == 'daisy':
+        def paint(im, dr):
+            dr.rectangle((0, 0, 2 * P, 2 * P), fill=_hex('#d6eee0'))
+            for (cx, cy, r) in ((P * 0.5, P * 0.5, 9), (P * 1.5, P * 1.5, 9), (P * 1.45, P * 0.45, 5.5), (P * 0.45, P * 1.5, 5.5)):
+                for k in range(6):
+                    a = k * math.pi / 3; px, py = cx + math.cos(a) * r * 0.62, cy + math.sin(a) * r * 0.62
+                    dr.ellipse((px - r * 0.42, py - r * 0.42, px + r * 0.42, py + r * 0.42), fill=_hex('#fffdf6'))
+                dr.ellipse((cx - r * 0.34, cy - r * 0.34, cx + r * 0.34, cy + r * 0.34), fill=_hex('#f5c94e'))
+        return _pil_tile(path, (2 * P, 2 * P), paint), (0.56, 0.56), ('#bfe0cd', '#9fcab2')
+    if style == 'starry':
+        def paint(im, dr):
+            dr.rectangle((0, 0, 2 * P, 2 * P), fill=_hex('#3e4a82'))
+            def star(cx, cy, r, col):
+                pts = [(cx + math.cos(-math.pi / 2 + k * math.pi / 5) * (r if k % 2 == 0 else r * 0.45), cy + math.sin(-math.pi / 2 + k * math.pi / 5) * (r if k % 2 == 0 else r * 0.45)) for k in range(10)]
+                dr.polygon(pts, fill=_hex(col))
+            star(P * 0.5, P * 0.5, 8, '#f6d77a'); star(P * 1.55, P * 1.35, 6, '#f6d77a'); star(P * 1.2, P * 0.3, 3.5, '#fbe9b8'); star(P * 0.3, P * 1.6, 3.5, '#fbe9b8')
+            cx, cy = P * 1.45, P * 0.62; dr.ellipse((cx - 9, cy - 9, cx + 9, cy + 9), fill=_hex('#fbeec2')); dr.ellipse((cx - 4, cy - 11, cx + 12, cy + 7), fill=_hex('#3e4a82'))   # a crescent
+            for (x, y) in ((P * 0.9, P * 1.0), (P * 0.15, P * 0.95), (P * 1.85, P * 1.9), (P * 0.8, P * 1.85)): dr.ellipse((x - 1.6, y - 1.6, x + 1.6, y + 1.6), fill=_hex('#e8e2f6'))
+        return _pil_tile(path, (2 * P, 2 * P), paint), (0.4, 0.4), ('#56629c', '#46518a')
+    if style == 'bones':
+        def paint(im, dr):
+            dr.rectangle((0, 0, 2 * P, 2 * P), fill=_hex('#f8eedc'))
+            def bone(cx, cy, a, col):
+                ca, sa = math.cos(a), math.sin(a); L = 9
+                for s_ in (-1, 1):
+                    ex, ey = cx + ca * L * s_, cy + sa * L * s_
+                    for t in (-1, 1): dr.ellipse((ex - sa * 3.2 * t - 3.6, ey + ca * 3.2 * t - 3.6, ex - sa * 3.2 * t + 3.6, ey + ca * 3.2 * t + 3.6), fill=_hex(col))
+                dr.line((cx - ca * L, cy - sa * L, cx + ca * L, cy + sa * L), fill=_hex(col), width=5)
+            def heart(cx, cy, r, col):
+                dr.ellipse((cx - r, cy - r * 0.9, cx, cy + r * 0.1), fill=_hex(col)); dr.ellipse((cx, cy - r * 0.9, cx + r, cy + r * 0.1), fill=_hex(col)); dr.polygon([(cx - r * 0.98, cy - r * 0.25), (cx + r * 0.98, cy - r * 0.25), (cx, cy + r)], fill=_hex(col))
+            bone(P * 0.5, P * 0.5, 0.5, '#e8c9a2'); bone(P * 1.5, P * 1.5, -0.5, '#e8c9a2'); heart(P * 1.45, P * 0.5, 6, '#f2a9a6'); heart(P * 0.5, P * 1.5, 6, '#f2a9a6')
+        return _pil_tile(path, (2 * P, 2 * P), paint), (0.38, 0.38), ('#ecd7b8', '#dcc29e')
+    if style == 'clouds':
+        def paint(im, dr):
+            dr.rectangle((0, 0, 2 * P, 2 * P), fill=_hex('#e6def4'))
+            for (cx, cy, k) in ((P * 0.55, P * 0.5, 1.0), (P * 1.5, P * 1.45, 0.85)):
+                for (dx, dy, r) in ((-10, 2, 7), (0, -3, 9), (10, 1, 7), (3, 5, 7), (-4, 5, 6)): dr.ellipse((cx + dx * k - r * k, cy + dy * k - r * k, cx + dx * k + r * k, cy + dy * k + r * k), fill=_hex('#fbf9ff'))
+            for (x, y) in ((P * 1.4, P * 0.4), (P * 0.4, P * 1.5)): dr.ellipse((x - 2.2, y - 2.2, x + 2.2, y + 2.2), fill=_hex('#f6d77a'))
+        return _pil_tile(path, (2 * P, 2 * P), paint), (0.44, 0.44), ('#d4c8ea', '#bfb0dc')
     raise ValueError(style)
 
 
@@ -189,6 +230,42 @@ def floor_tex(style, tex_dir):
                     for xx in (x, x + 256):
                         dr.rounded_rectangle((xx + 4, k * 64 + 4, xx + 124, k * 64 + 60), 6, fill=_hex('#d98b62' if r.random() < 0.5 else '#d1815a'))
         return _pil_tile(path, (256, 256), paint), (1.0, 1.0)
+    # (2026-12-25) pale white-oak boards · a big cream-and-cocoa checker · blue-and-white hexagon tiles · a plaid wool carpet
+    if style == 'oak':
+        def paint(im, dr):
+            r = random.Random(44); W, H = 512, 256
+            dr.rectangle((0, 0, W, H), fill=_hex('#e9d7b8'))
+            for k in range(3):
+                y = k * H / 3
+                for g in range(7): yy = y + r.uniform(8, H / 3 - 6); dr.line((0, yy, W, yy + r.uniform(-3, 3)), fill=_hex('#d9c29c'), width=1)
+                dr.rectangle((0, y, W, y + 3), fill=_hex('#cdb38a'))
+                x = r.uniform(0, 160)
+                while x < W: dr.rectangle((x, y, x + 3, y + H / 3), fill=_hex('#cdb38a')); x += r.uniform(220, 300)
+        return _pil_tile(path, (512, 256), paint), (2.6, 1.0)
+    if style == 'cocoa':
+        def paint(im, dr):
+            dr.rectangle((0, 0, 128, 128), fill=_hex('#f3e7d2')); dr.rectangle((0, 0, 64, 64), fill=_hex('#8a5e44')); dr.rectangle((64, 64, 128, 128), fill=_hex('#8a5e44'))
+            for v in (0, 64): dr.line((v, 0, v, 128), fill=_hex('#d9c6a6'), width=2); dr.line((0, v, 128, v), fill=_hex('#d9c6a6'), width=2)
+        return _pil_tile(path, (128, 128), paint), (0.8, 0.8)
+    if style == 'hex':                        # blue-and-white hexagon tiles (flat-topped, so the tile repeats: 3R wide, √3·R tall)
+        R = 30; W, H = 3 * R, round(math.sqrt(3) * R)                # (the tile is two rows tall, so every other blue tile lines up)
+        def paint(im, dr):
+            dr.rectangle((0, 0, W, 2 * H), fill=_hex('#dfe7f0'))
+            for i in range(-1, 4):
+                for j in range(-1, 4):
+                    cx, cy = i * 1.5 * R, j * H + (i % 2) * H / 2
+                    blue = (i % 2 == 0 and j % 2 == 0)
+                    pts = [(cx + math.cos(k * math.pi / 3) * (R - 2), cy + math.sin(k * math.pi / 3) * (R - 2)) for k in range(6)]
+                    dr.polygon(pts, fill=_hex('#5b86c4' if blue else '#fbfdff'))
+                    if not blue: dr.ellipse((cx - 5, cy - 5, cx + 5, cy + 5), fill=_hex('#9cbbe2'))
+        return _pil_tile(path, (W, 2 * H), paint), (0.5, 0.5 * 2 * H / W)
+    if style == 'plaid':
+        def paint(im, dr):
+            dr.rectangle((0, 0, 128, 128), fill=_hex('#c8d8b4'))
+            for v in (0, 64): dr.rectangle((v, 0, v + 22, 128), fill=_hex('#b2c79a')); dr.rectangle((0, v, 128, v + 22), fill=_hex('#b2c79a'))
+            for v in (0, 64): dr.rectangle((v + 8, 0, v + 14, 128), fill=_hex('#e9a28c')); dr.rectangle((0, v + 8, 128, v + 14), fill=_hex('#e9a28c'))
+            for v in (32, 96): dr.line((v, 0, v, 128), fill=_hex('#f3f1e4'), width=2); dr.line((0, v, 128, v), fill=_hex('#f3f1e4'), width=2)
+        return _pil_tile(path, (128, 128), paint), (0.7, 0.7)
     raise ValueError(style)
 
 

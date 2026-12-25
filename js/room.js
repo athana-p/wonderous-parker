@@ -26,6 +26,7 @@ function roomGeom() {
 
 // ---------- the art ----------
 function roomWall(c, style, x, y, w, h) {
+  if (typeof LOOK_NEW !== 'undefined' && LOOK_NEW.wall.includes(style) && lookFill(c, 'wall', style, x, y, w, h, 0.5)) return;   // the 2026-12-25 ones (js/morefurn.js)
   if (style === 'logs') {             // the cabin: the inside of the log walls, a little lighter
     piece(c, rectP(x, y, w, h), '#e7b67c', { mul: 0.5, scr: 0.1 });
     for (let k = 0; k * 22 < h; k++) { const yy = y + h - 22 - k * 22; if (k % 2) piece(c, rectP(x, yy, w, 22), '#dda96f', { mul: 0.4, scr: 0 }); piece(c, rectP(x, yy - 1.2, w, 2.6), '#bf884f', { mul: 0.4, scr: 0 }); piece(c, rectP(x, yy + 1.6, w, 2), '#f2ca95', { mul: 0.2, scr: 0.2 }); }
@@ -51,6 +52,7 @@ function roomWall(c, style, x, y, w, h) {
 // the panelling along the bottom of a papered wall
 function wainscot(c, x, y, w, h, base, line) { pp(c, rectP(x, y + h - 64, w, 64), base, 0.12); for (let xx = x + 10; xx < x + w; xx += 26) piece(c, rectP(xx, y + h - 60, 2, 56), line, { mul: 0.3 }); pp(c, rectP(x, y + h - 68, w, 6), '#fff6e6', 0.15); }
 function roomFloor(c, style, x, y, w, h) {
+  if (typeof LOOK_NEW !== 'undefined' && LOOK_NEW.floor.includes(style) && lookFill(c, 'floor', style, x, y, w, h, 0.5)) return;
   if (style === 'herring') {          // shop floors (stage 5): herringbone parquet
     piece(c, rectP(x, y, w, h), '#c98f58', { mul: 0.5, scr: 0.1 });
     const bh = h / 5; for (let k = 0; k < 5; k++) { const yy = y + k * bh, dir = k % 2 ? 1 : -1; for (let xx = x - 30, i = 0; xx < x + w + 30; xx += 15, i++) piece(c, poly([[xx, yy + bh], [xx + 13, yy + bh], [xx + 13 + dir * bh * 0.7, yy], [xx + dir * bh * 0.7, yy]]), i % 2 ? '#d9a467' : '#cf9a5e', { mul: 0.35 }); piece(c, rectP(x, yy, w, 1.4), '#a8713f', { mul: 0.4 }); }
@@ -250,7 +252,7 @@ function leaveRoomNow() {
 // P.dOff is a step forward (or back) he takes on his own while he passes something standing in his row, so he goes
 // round the furniture instead of through it (stage 6). On his bed or a cushion, P.onBed + P.bedUid say which.
 const rowD = r => ROOM_D + (r - 1) * 30;
-const NAP_LIFT = { bed: 10, cushion: 15 };                    // what he sleeps on indoors, and how high its top is
+const NAP_LIFT = { bed: 10, cushion: 15, beanbag: 30 };                    // what he sleeps on indoors, and how high its top is
 function roomRowF() { return clamp(1 + (P.d - ROOM_D) / 30 + (P.dOff || 0), 0, roomRows() - 1); }
 function roomSpot() { if (!P.onBed) return null; const r = (P.bedUid && decorByUid(P.bedUid)) || decorBed(); return r && NAP_LIFT[r.id] != null ? r : null; }
 const napSpots = () => decorItems().filter(r => NAP_LIFT[r.id] != null);
@@ -431,7 +433,8 @@ function roomTap(x, y) {
   if (noteOnBed()) { const b = decorBed(), a = decorAnchor(b, g); if (Math.hypot(rx - a[0] - 28, y - (a[1] - 22)) < 28) return openNote(); }   // his note, on his bed
   const r = decorHit(rx, y, g); if (!r) return;
   if (homeTapRoom(r)) return;                                                                                       // the cat's bed, the squirrel's stump
-  if (r.id === 'book') { ROOMV.wiggle = { id: r.id, t0: TT }; return openBook(); }                                  // his book: open it
+  if (r.id === 'book') { ROOMV.wiggle = { id: r.id, t0: TT }; return openBook(); }
+  if (r.id === 'toypiano') return pianoTap(r);                                                                       // the little piano: a few notes (js/morefurn.js)                                  // his book: open it
   if (isSmall(r.id)) { const id = r.id.slice(3); ROOMV.wiggle = { id: r.id, t0: TT }; SFX.pop(); toastText(`${T('sv.' + id)} · ${T('pc.' + id + '.name')}`, 2200); return; }   // a souvenir: it wiggles and says what it is
   const free = P.present && P.inRoom && !/sleep|nap|stir|sill|roll/.test(P.mode);
   if ((r.id === 'bed' || r.id === 'cushion') && free) { if (r.id === 'cushion') { ROOMV.wiggle = { uid: r.uid, t0: TT }; SFX.pop(); } return roomBed('lie', r); }     // his bed, a cushion: he comes and lies down

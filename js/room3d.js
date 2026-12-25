@@ -16,10 +16,15 @@ function room3Load(lv, tod) {
   const set = ROOM3.sets[key] = { key, lv, tod, wall: {}, floor: {}, ready: false };
   const dir = `room${lv}_${tod}/`, L = n => load3(dir + n + '.webp');
   const jobs = [L('shell').then(i => { set.shell = i; }), L('door0').then(i => { set.door0 = i; }), L('door1').then(i => { set.door1 = i; })];
-  for (const k of ['base', 'stripe', 'gingham', 'paw']) jobs.push(L('wall_' + k).then(i => { set.wall[k] = i; }));
-  for (const k of ['base', 'herring', 'checker', 'terra']) jobs.push(L('floor_' + k).then(i => { set.floor[k] = i; }));
+  for (const kind of ['wall', 'floor']) for (const k of LOOKS[kind]) if (k === 'base' || lookOwned(kind, k)) { set[kind][k] = null; jobs.push(L(kind + '_' + k).then(i => { set[kind][k] = i; })); }   // (only the ones you have: a new one comes when you buy it, room3Look)
   set.done = Promise.all(jobs.concat([room3FurnLoad(tod)])).then(() => { set.ready = true; });
   return set;
+}
+// a wallpaper / floor not fetched yet (just bought): fetch it now, the house's own until it comes
+function room3Look(set, kind, st) {
+  st = st || 'base'; if (set[kind][st] !== undefined) return set[kind][st];
+  set[kind][st] = null; load3(`room${set.lv}_${set.tod}/${kind}_${st}.webp`).then(i => { set[kind][st] = i; });
+  return null;
 }
 function room3FurnLoad(tod) {
   if (ROOM3.furn[tod]) return ROOM3.furn[tod].done;
@@ -60,8 +65,8 @@ function room3Layers(ctx, set, g, R, alpha) {
   const m = room3Meta(set.lv), px = m.px, x0 = -16, y0 = g.F1 + (m.top != null ? m.top : -532), look = S.roomLook || {};
   const at = (img, c) => { if (img) ctx.drawImage(img, x0 + c[0] / px, y0 + c[1] / px, img.width / px, img.height / px); };
   ctx.save(); ctx.globalAlpha *= alpha;
-  at(set.wall[look.wall || 'base'] || set.wall.base, m.crops.wall);
-  at(set.floor[look.floor || 'base'] || set.floor.base, m.crops.floor);
+  at(room3Look(set, 'wall', look.wall) || set.wall.base, m.crops.wall);
+  at(room3Look(set, 'floor', look.floor) || set.floor.base, m.crops.floor);
   at(set.shell, m.crops.shell);
   at(TT < ROOMV.doorOpenUntil ? set.door1 : set.door0, m.crops.door);
   ctx.restore();

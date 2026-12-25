@@ -102,8 +102,8 @@ function renderFurnShop(body) {
     }
     body.append(list);
   };
-  sec('furn.sec.floor', ['rug', 'cushion', 'plant', 'floorlamp', 'lowtable', 'bookcase', 'fireplace']);
-  sec('furn.sec.wall', ['clock', 'tapestry', 'shelfS', 'frame']);
+  sec('furn.sec.floor', ['rug', 'cushion', 'plant', 'orangetree', 'floorlamp', 'lowtable', 'bookcase', 'fireplace', 'rockingchair', 'beanbag', 'toypiano', 'globe', 'suitcases', 'toychest']);
+  sec('furn.sec.wall', ['clock', 'tapestry', 'shelfS', 'frame', 'worldmap', 'portrait', 'corkboard', 'bunting']);
   for (const kind of ['wall', 'floor']) {
     body.append(el('h3', 'shop-sec', T('furn.sec.' + kind + 'look'))); const list = el('div', 'items');
     for (const st of LOOKS[kind]) {

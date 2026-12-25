@@ -147,8 +147,10 @@ def mesh_tree(obs):
 
 
 # the walls and floors the page can put on (js/decor.js LOOKS: the house's own, then the shop's), named as the page names them
-WALLS = {'base': room.ROOMS[LV]['wall'], 'stripe': 'stripe', 'gingham': 'gingham', 'paw': 'paw'}
-FLOORS = {'base': room.ROOMS[LV]['floor'], 'herring': 'herring', 'checker': 'checker', 'terra': 'terra'}
+WALLS = {'base': room.ROOMS[LV]['wall'], 'stripe': 'stripe', 'gingham': 'gingham', 'paw': 'paw', 'daisy': 'daisy', 'starry': 'starry', 'bones': 'bones', 'clouds': 'clouds'}
+FLOORS = {'base': room.ROOMS[LV]['floor'], 'herring': 'herring', 'checker': 'checker', 'terra': 'terra', 'oak': 'oak', 'cocoa': 'cocoa', 'hex': 'hex', 'plaid': 'plaid'}
+if ARGS.get('walls'): WALLS = {k: v for k, v in WALLS.items() if k == 'base' or k in ARGS['walls'].split(',')}      # walls=daisy,starry: only these (and the house's own)
+if ARGS.get('floors'): FLOORS = {k: v for k, v in FLOORS.items() if k == 'base' or k in ARGS['floors'].split(',')}
 want = lambda k: k in ARGS.get('layers', 'shell,wall,floor,door').split(',')     # layers=floor: just the floors
 if 'layers' in PARTS:
     # the room in layers, each time of day: the shell; each wall; each floor; the door shut and open

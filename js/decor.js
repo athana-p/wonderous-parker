@@ -25,6 +25,18 @@ const DECOR = {
   floorlamp: { kind: 'floor', art: 'furn.floorlamp', name: 'decor.floorlamp', glow: 120 },
   lowtable: { kind: 'floor', art: 'furn.lowtable', name: 'decor.lowtable', surf: [-36, 36], top: 33 },
   bookcase: { kind: 'floor', art: 'furn.bookcase', name: 'decor.bookcase', surf: [-26, 26], top: 112 },
+  // more to arrange (2026-12-25, js/morefurn.js)
+  rockingchair: { kind: 'floor', art: 'furn.rockingchair', name: 'decor.rockingchair', rows: [0, 1] },
+  beanbag: { kind: 'floor', art: 'furn.beanbag', name: 'decor.beanbag', rows: [1, 2] },
+  toypiano: { kind: 'floor', art: 'furn.toypiano', name: 'decor.toypiano', surf: [-34, 34], top: 66, rows: [0, 1], back: true },
+  globe: { kind: 'floor', art: 'furn.globe', name: 'decor.globe', rows: [0, 1] },
+  suitcases: { kind: 'floor', art: 'furn.suitcases', name: 'decor.suitcases', surf: [-18, 18], top: 58, rows: [0, 1] },
+  toychest: { kind: 'floor', art: 'furn.toychest', name: 'decor.toychest', rows: [1, 0, 2] },
+  orangetree: { kind: 'floor', art: 'furn.orangetree', name: 'decor.orangetree', rows: [0, 1] },
+  worldmap: { kind: 'wall', art: 'furn.worldmap', name: 'decor.worldmap', noFlip: true },
+  portrait: { kind: 'wall', art: 'furn.portrait', name: 'decor.portrait', noFlip: true },
+  bunting: { kind: 'wall', art: 'furn.bunting', name: 'decor.bunting' },
+  corkboard: { kind: 'wall', art: 'furn.corkboard', name: 'decor.corkboard', noFlip: true },
   fireplace: { kind: 'floor', art: 'furn.fireplace', name: 'decor.fireplace', surf: [-44, 44], top: 104, noFlip: true, rows: [0, 1], back: true },   // burns in winter (js/warmth.js)
   clock: { kind: 'wall', art: 'furn.clock', name: 'decor.clock', noFlip: true },
   tapestry: { kind: 'wall', art: 'furn.tapestry', name: 'decor.tapestry' },
@@ -37,7 +49,7 @@ const DECOR = {
   paintedpebbles: { kind: 'small', art: 'furn.paintedpebbles', name: 'decor.paintedpebbles', noFlip: true },
   pebbleart: { kind: 'wall', art: 'furn.pebbleart', name: 'decor.pebbleart', noFlip: true },
 };
-const SHOP_FURN = ['rug', 'cushion', 'plant', 'floorlamp', 'lowtable', 'bookcase', 'fireplace', 'clock', 'tapestry', 'frame'];
+const SHOP_FURN = ['rug', 'cushion', 'plant', 'floorlamp', 'lowtable', 'bookcase', 'fireplace', 'clock', 'tapestry', 'frame', 'rockingchair', 'beanbag', 'toypiano', 'globe', 'suitcases', 'toychest', 'orangetree', 'worldmap', 'portrait', 'bunting', 'corkboard'];
 const DECOR_START = { bed: 1, shelfL: 4, shelfS: 3 };          // what comes with the cabin
 // each house's own arrangement (yc = height of a wall thing's top below the ceiling)
 const DECOR_DEFAULT = {
@@ -220,6 +232,7 @@ function drawDecorScene(g, R, drawParker) {
     if (!drawFurn3(r, a, sn, wig)) drawSprite(sprite(decorKey(r)), a[0], a[1], { sx: r.f && !d.noFlip ? -1 : 1, scale: a[2] * sn, rot: wig, shA: d.flat ? 0.12 : d.kind === 'wall' ? 0.25 : 0.2 });     // (the rendered one: js/room3d.js)
     if (r.id === 'catbed' || r.id === 'sqnest') drawHomeOverlay(r, a);           // who lives in it (js/homes.js)
     if (r.id === 'fireplace' && !wig) { drawFireplaceFire(r, a, sn); drawFireplaceStocking(r, a, sn); }      // its fire in winter, a stocking at Christmas (js/warmth.js)
+    if (!wig) drawFurnOverlay(r, a, sn);                                          // the map's flags, his portrait, the cork board's postcards (js/morefurn.js)
     if (r.id === 'clock' && !wig) ART.draw('live.clockHands', ctx, a[0] + CLOCK_C[0] * a[2] * sn, a[1] + CLOCK_C[1] * a[2] * sn, a[2] * sn, new Date(Clock.now()));      // the real time
     if (DECO.on && DECO.sel === r) { const rc = decorRect(r, g, a); ctx.save(); ctx.setLineDash([4, 3]); ctx.strokeStyle = 'rgba(255,250,235,0.95)'; ctx.lineWidth = 1.6; ctx.strokeRect(rc[0] - 3, rc[1] - 3, rc[2] - rc[0] + 6, rc[3] - rc[1] + 6); ctx.restore(); }
     for (const o of items) if (o.surf === 'on:' + r.uid) put(o);          // what sits on it
@@ -398,6 +411,7 @@ function lookSwatch(kind, st, sz) {
   const c = document.createElement('canvas'), dpr = Math.min(2, window.devicePixelRatio || 1); c.width = c.height = sz * dpr; c.style.width = c.style.height = sz + 'px';
   const x = c.getContext('2d'), R = ROOMS[Math.max(2, houseLevel())], k = sz * dpr / 104;
   x.scale(k, k); x.beginPath(); x.rect(0, 0, 104, 104); x.clip();
+  if (LOOK_NEW[kind].includes(st) && lookFill(x, kind, st, 0, 0, 104, 104, 0.45)) return c;            // the new ones: their own pattern (js/morefurn.js)
   if (kind === 'wall') ART.paint('room.wall', x, st === 'base' ? R.wall : st, 0, -40, 104, 144); else ART.paint('room.floor', x, st === 'base' ? R.floor : st, -6, 0, 116, 104);
   return c;
 }

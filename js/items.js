@@ -27,6 +27,9 @@ const FURN_SHOP = [
   { id: 'rug', price: 20, max: 2 }, { id: 'cushion', price: 16, max: 3 }, { id: 'plant', price: 14, max: 4 },
   { id: 'floorlamp', price: 26, max: 2 }, { id: 'lowtable', price: 24, max: 2 }, { id: 'bookcase', price: 36, max: 2 }, { id: 'fireplace', price: 60, max: 1 },
   { id: 'clock', price: 20, max: 1 }, { id: 'tapestry', price: 18, max: 2 }, { id: 'shelfS', price: 16, max: 8 }, { id: 'frame', price: 10, max: 12 },
+  // more to arrange (2026-12-25, js/morefurn.js)
+  { id: 'rockingchair', price: 40, max: 1 }, { id: 'beanbag', price: 30, max: 2 }, { id: 'toypiano', price: 50, max: 1 }, { id: 'globe', price: 34, max: 1 }, { id: 'suitcases', price: 30, max: 1 },
+  { id: 'toychest', price: 32, max: 1 }, { id: 'orangetree', price: 22, max: 3 }, { id: 'worldmap', price: 36, max: 1 }, { id: 'portrait', price: 40, max: 1 }, { id: 'bunting', price: 14, max: 3 }, { id: 'corkboard', price: 24, max: 1 },
 ];
 // his clothes (dress-up, js/outfits.js): the first six can be bought once he has been to that place; the six regional ones
 // once the card that shows him wearing it has come home (cards from the 2026-12 places). ★ ones cost more.
@@ -36,7 +39,7 @@ const OUTFIT_SHOP = [
   { id: 'flower', price: 40, cards: ['sunmoonlake', 'shifen'] }, { id: 'hanten', price: 80, cards: ['shirakawa'], rare: true }, { id: 'songkran', price: 40, cards: ['ayutthaya'] },
   { id: 'raincoat', price: 40, cards: ['milford'] }, { id: 'tiedye', price: 40, cards: ['erhai', 'lijiang'] }, { id: 'bluecloth', price: 40, cards: ['wuzhen'] },
 ];
-const LOOKS = { wall: ['base', 'stripe', 'gingham', 'paw'], floor: ['base', 'herring', 'checker', 'terra'], price: 18 };
+const LOOKS = { wall: ['base', 'stripe', 'gingham', 'paw', 'daisy', 'starry', 'bones', 'clouds'], floor: ['base', 'herring', 'checker', 'terra', 'oak', 'cocoa', 'hex', 'plaid'], price: 18 };
 
 // real places; ★ rare ones are more likely with a charm
 const DESTS = [
